@@ -1,0 +1,180 @@
+# Flottenbund (Arbeitstitel) — Koop-Flottengefechte in 3D
+
+Ein 3D-Raumkampfspiel, in dem **mehrere Spieler gemeinsam eine Flotte bilden**. Jeder Spieler ist Kapitän
+**genau eines großen, trägen Kriegsschiffs**. Zusammen kämpfen sie auf einer Schlachtkarte gegen eine KI-Flotte.
+
+**Stand (2026-12-13):** Im Browser-Prototyp ist **S1 – Schiff fahren** abgenommen. **S2 – Wegpunkte** ist gebaut und nach deinem ersten Test nachgebessert (S2b: angehängte Punkte, Tempo vor Kurven). Dein zweiter Test steht noch aus (siehe Abschnitt „Prototyp“ unten).
+Unreal ist noch nicht installiert.
+
+**Zuerst ein Browser-Prototyp (Entscheidung 2026-12-13):** Bevor Unreal installiert wird, entsteht in `prototyp/`
+ein kleiner Prototyp mit Three.js + Vite (Port 5182). Er soll nur das Grundgefühl testen: Schiff fahren, Wegpunkte,
+Waffen, ein KI-Gegner. Es gibt dort noch keinen Koop und nur Platzhalter-Grafik. Spiellogik (`src/sim/`) und Grafik (`src/grafik/`)
+bleiben strikt getrennt, damit später Koop möglich ist. Der Fahrplan S1–S4 steht in `PROMPT-Prototyp.md`.
+Aus Schwarmfront werden **als Kopie direkt übernommen** (Nutzerwunsch, weil sie schon ausgefeilt sind): das Retro-Bildrauschen
+(`src/gefecht/rauschen.js` + CSS) und die Waffen- und Explosions-Optik (`src/grafik/waffen/shader.js`, `flakgrafik.js`, `raketengrafik.js`).
+Wenn der Prototyp Spaß macht, wird das Spiel in Unreal richtig gebaut (Meilensteine unten). Der Code wird dabei nicht übernommen, die Spielregeln und Erkenntnisse schon.
+
+## Prototyp (Browser, `prototyp/`)
+| Schritt | Inhalt | Stand |
+|---|---|---|
+| S1 | Schiff fahren: Schubstufen, Ruder, Trägheit, Kamera | abgenommen 2026-12-13 |
+| **S2** | Wegpunkte per Rechtsklick, Autopilot fährt die Route mit Trägheit ab | gebaut 2026-12-13, nachgebessert (S2b), **wartet auf deinen Test** |
+| S3 | Breitseiten + Bugwaffe mit Schwarmfront-Optik | offen |
+| S4 | Ein KI-Gegner, Schaden, Neustart | offen |
+
+### Starten
+In PowerShell im Ordner `Flottenbund\prototyp`: `npm run dev` startet die Seite auf **http://localhost:5182**.
+Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Wächter für die Trennung Sim/Grafik).
+(Für Claude: Vorschau-Eintrag `flottenbund` in `Projekte\.claude\launch.json`.)
+
+### Steuerung (S1 + S2)
+| Taste | Wirkung |
+|---|---|
+| **W / S** (oder ↑ / ↓) | Schubstufe hoch / runter: STOPP · LANGSAM · HALB · VOLL |
+| **A / D** (oder ← / →) | Ruder eine Stufe nach links / rechts: HART L · LINKS · MITTE · RECHTS · HART R (bleibt stehen) |
+| **Leertaste** | Ruder MITTE |
+| **Rechtsklick** auf die Karte | neue Route mit einem Wegpunkt (ersetzt die alte) |
+| **Umschalt + Rechtsklick** | Wegpunkt hinten anhängen (bis 20 Punkte) |
+| **Esc / Entf** (oder ✕ in der Brückenanzeige) | Route löschen, Ruder MITTE |
+| **Mausrad** | Zoom (150 m bis 14 km), schaltet auf freie Kamera |
+| **Linke Maus ziehen** | Kamera drehen und neigen (freie Kamera) |
+| **C** | Kamera: Verfolger · Übersicht · Frei (wie in Schwarmfront) |
+| **P** | Pause · **F9** Bildrauschen an/aus · **H** Tastenhilfe aus/an |
+Die Stufen lassen sich auch in der Brückenanzeige unten links anklicken. Unten rechts: ⚙ REGLER (Rauschen-Stärke 0–200 %), Rauschen, Pause.
+
+**Wegpunkte (S2):** Die Schubstufe ist dein **Reisetempo** (W/S wirkt weiter). Vor engen Kurven nimmt der Autopilot selbst Fahrt weg
+und gibt danach wieder Gas bis zur Schubstufe (S2b). Er hält dabei nie an, er fährt mindestens 20 m/s. Steht das Schiff, schaltet ein neuer
+Wegpunkt auf HALB. Ruder von Hand (A/D/Leertaste oder Klick auf eine Ruderstufe) nimmt dem Autopiloten das Ruder ab, die Route endet.
+Nach dem letzten Punkt geht das Ruder auf MITTE, und das Schiff fährt geradeaus weiter. Es hält nicht an.
+Auf der Karte: gestrichelte Linie zu nummerierten Ringen, das aktuelle Ziel ist hell und pulsiert, ein bläuliches Lot zeigt, wo das Schiff auf der Karte steht.
+In der Brückenanzeige: AUTOPILOT, Anzahl Punkte, Abstand zum nächsten Punkt und Gesamtweg. Bremst er für eine Kurve, steht dort
+„drosselt für Kurve · Soll N m/s“, und der Soll-Strich im Fahrtbalken wird orange und rückt auf das Kurventempo.
+
+### Fahrwerte des Platzhalter-Kreuzers (S1)
+320 m lang. Tempo je Stufe 0 / 25 / 55 / 90 m/s. Von 0 auf VOLL braucht er etwa 33 s. Von VOLL bis zum Stillstand sind es etwa 53 s und 2,4 km.
+Der Wendekreis bei hartem Ruder hat bei VOLL etwa 1,1 km Radius (ein Vollkreis dauert 77 s), bei LANGSAM etwa 0,6 km.
+Das Ruder braucht 2,5 s von MITTE bis HART, und das Schiff kommt erst ein paar Sekunden danach richtig ins Drehen.
+In der Kurve rutscht es etwas nach außen. Alle Werte stehen in `prototyp/src/sim/schiffstypen.js`.
+
+### Autopilot (S2)
+- **Kurven schneiden:** Wie in der Seefahrt (Ruderlegepunkt) schaltet er schon vor dem Wegpunkt auf den nächsten um, früher bei weitem
+  Wendekreis und scharfer Ecke. Gemessen: Bei 90°-Ecken bleibt er 70–140 m am Punkt, bei sehr spitzen Ecken (135°) 350–430 m.
+- **Kein Pendeln:** Das Ruder wird stufenlos gestellt, mit Gegenruder, bevor der Zielkurs erreicht ist. Gemessen: kein Ruderwechsel im
+  5-km-Quadrat, auf langen Geraden schwankt der Kurs um weniger als 0,3°.
+- **Punkt im eigenen Wendekreis** (z. B. dicht hinter oder neben dem Schiff): Er fährt erst geradeaus weiter und wendet dann, statt endlos zu kreisen.
+- **Tempo vor Kurven (S2b):** Für jede Ecke plant er ein Kurventempo: Der Bogen darf höchstens die halbe kürzere Strecke an der
+  Ecke verbrauchen. Davor bremst er rechtzeitig ab (gleichmäßige Verzögerung), danach beschleunigt er wieder. Auch das Eindrehen
+  auf den nächsten Punkt zählt als Ecke. Gemessen bei VOLL: Am 5-km-Quadrat fällt er nie unter 60 m/s. Vor einer Kehre (zwei 90°-Ecken,
+  1,5 km Versatz) geht er auf etwa 40–50 m/s herunter, bei Haarnadeln (über 140°) bis auf 20 m/s.
+- **Angehängte Punkte (S2b):** Früher umgeschaltet wird nur noch, wenn das Schiff schon grob auf den Punkt zufährt (< 35° daneben).
+  Außerdem höchstens nach der halben Länge der nächsten Strecke. Vorher konnte ein Umschalt-Klick den ersten Punkt sofort abhaken,
+  und dicht geklickte Punkte wurden übersprungen. Gemessen: vier Punkte im Abstand von 1–1,5 km, nacheinander angehängt, werden
+  alle in 46–200 m passiert.
+- **Kurve vorplanen (S2c):** Eingelenkt wird am vollen Ruderlegepunkt plus 3,5 s Ruderverzug, höchstens 60 % der nächsten Strecke vorher.
+  Plan und Umschalten rechnen gleich, so ist das Schiff beim Einlenken schon auf Kurventempo. Gemessen: Es dreht 450–1200 m vor dem Punkt.
+- **Erreicht** gilt ein Punkt bei < 200 m Abstand oder wenn das Schiff ihn in < 600 m Abstand passiert hat.
+- Einstellwerte stehen in `ROUTE` in `prototyp/src/sim/route.js`.
+
+### Aufbau
+- `src/sim/`: reine Spiellogik im festen Takt (30 Hz), ohne Three.js, DOM, `Math.random` und Uhrzeit.
+  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `schiffstypen.js` (Fahrwerte), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
+  Befehle: `schub`, `ruder`, `route` (Punkte, anhängen ja/nein), `routeLoeschen`. Die Route ist Teil des Schiffszustands (also auch Koop-tauglich).
+  Der Autopilot stellt `ruderSoll` und `tempoGrenze` (Kurventempo); `schiff.js` fährt dann höchstens min(Schubstufe, tempoGrenze).
+  **Alles, was die Welt ändert, läuft über `befehl(welt, …)`.** Für Koop schickt ein Mitspieler später genau diese Befehle an den Gastgeber.
+- `src/grafik/`: liest die Sim nur und zeichnet. Zwischen zwei Sim-Schritten wird weich übergeblendet (`lage.js`).
+  `szene.js`, `sterne.js`, `karte.js` (Gitter + Kartenrand 20 × 20 km), `schiffgrafik.js` (Platzhalter-Rumpf, Triebwerksglühen,
+  Positionslichter rot = links / grün = rechts, Kielspur), `routengrafik.js` (Route, Wegpunkte, Lot, Klick-Puls),
+  `kamera.js` (Hülle: Schiffslage + Maus + Nebel) um `schwarmkamera.js` (S2c, aus Schwarmfront kopiert, nur Zoomgrenzen angepasst).
+  `grafik.js` liefert außerdem `kartenPunkt(x, y)`: Bildschirmpunkt → Kartenpunkt für den Rechtsklick.
+- `src/oberflaeche/`: Brückenanzeige mit Routenzeile (`hud.js`), Tasten + Rechtsklick (`eingabe.js`), Knopfleiste + Meldungen (`knoepfe.js`), `stil.css`.
+- `src/main.js`: Hauptschleife (feste Sim-Schritte, Grafik so oft wie möglich).
+- `tests/`: `fahren.mjs` (Anfahren, Bremsweg, Wendekreis, Ruderträgheit, Gleichlauf), `route.mjs` (Wegpunkt erreicht, 4-Punkte-Route,
+  Kurven schneiden, kein Pendeln, Punkt hinter/neben dem Schiff, Anhängen, Hand am Ruder, Kartenrand, Gleichlauf; S2b: angehängte
+  Punkte nicht überspringen, Bremsen vor der Kehre, wieder Gas danach, nie über der Schubstufe, kein Kreisen),
+  `reinheit.mjs` (Wächter: `src/sim/` bleibt sauber).
+- **Aus Schwarmfront kopiert** (Herkunft steht jeweils im Dateikopf): `src/grafik/rauschen.js` (unverändert) und `src/grafik/rauschen.css`
+  (`#rauschen`-Teil unverändert, Knöpfe/Regler im gleichen Aussehen). Die Waffen-Optik (`shader.js`, `flakgrafik.js`, `raketengrafik.js`) folgt in S3.
+
+## Leitidee
+- **Genre-Vorbild:** taktische Flottengefechte, wie man sie aus Spielen wie *Battlefleet Gothic: Armada 2* kennt.
+  Große Schiffe fahren mit Schwung, Kurven sind weit, Breitseiten feuern, und man gibt Befehle auf einer Schlachtkarte.
+- **Der Unterschied:** Dort lenkt ein Spieler die ganze Flotte. Hier lenkt **jeder Spieler sein eigenes Schiff**,
+  und die Flotte entsteht erst aus der Zusammenarbeit (Koop gegen KI).
+- **Look:** große, detailreiche Schiffe im **gotischen Kathedralen-Stil**, nach **eigenen Entwürfen** und in einer **eigenen Welt**.
+
+## Abgrenzung: Das ist kein Warhammer-40K-Spiel
+Übernommen werden nur **allgemeine Spielideen** des Genres (Schiffe steuern, Schlachtkarte, Breitseiten, Befehle).
+Spielmechaniken als solche sind nicht geschützt. **Nicht übernommen** wird alles, was zu Warhammer 40K oder
+Battlefleet Gothic gehört:
+- **keine Namen und Begriffe** wie Imperium, Space Marines, Chaos, Eldar, Orks, Warp, Lance, Nova Cannon oder Fraktionsnamen
+- **keine Symbole** wie Doppeladler, Aquila oder Fraktionswappen
+- **keine nachgebauten Schiffe:** eigene Silhouetten, eigene Proportionen, eigene Details
+  (Prüffrage: *Würde jemand das Schiff für ein 40K-Schiff halten?* Wenn ja, umgestalten.)
+- **keine Texte, Musik, Grafiken oder Bilder** aus diesen Spielen
+- **gotische Architektur** (Spitzbögen, Strebepfeiler, Türme, Fensterrosen) **ist frei** und darf genutzt werden.
+
+**Vor einem Verkauf:** einmal eine Fachperson für Marken- und Urheberrecht draufschauen lassen.
+
+## Kernspiel (erste Version)
+- **Ein Schiff pro Spieler**, 3 bis 5 Spieler, gegen eine KI-Flotte.
+- **Steuerung:** Kurs und Geschwindigkeit vorgeben, das Schiff folgt träge mit Wendekreis und Schwung.
+- **Waffen:** Breitseiten links und rechts, Bugwaffen nach vorn, jeweils mit Feuerwinkel und Nachladezeit.
+- **Schaden:** Schilde, Panzerung vorn, seitlich und hinten, Rumpfpunkte, einfache Treffereffekte.
+- **Schlachtkarte:** ein Gefechtsfeld mit wenigen Hindernissen, zum Beispiel Asteroiden oder Trümmer.
+- **Ziel einer Partie:** zum Beispiel „alle Gegner zerstören“ oder „eine Stellung X Minuten halten“.
+- **Später:** Spezialbefehle (Volle Kraft, Kehrtwende, Feuer bündeln), Schiffsklassen, Ausbau zwischen den Gefechten.
+
+## Multiplayer
+- **Zum Testen ohne eigenen Server:** Ein Spieler ist **Gastgeber** (Listen-Server) und berechnet Gefecht und KI.
+  Die anderen verbinden sich mit ihm.
+- Unreal bringt dafür ein eingebautes Netzwerksystem (Replikation) mit.
+- **Später:** Verbindung über Steam (Freunde einladen) oder Epic Online Services, ggf. ein eigener Server, falls es größer wird.
+
+## Technik
+**Engine: Unreal Engine 5.** Für viel Grafik-Detail ist Unreal der stärkste Weg:
+- **Nanite:** sehr detaillierte Modelle
+- **Lumen:** realistisches Licht
+
+Arbeitsweise mit Claude:
+- **Spiellogik in C++**, nicht in Blueprints. C++ sind Textdateien, die Claude schreiben und ändern kann.
+  Blueprints sind grafisch und für Claude kaum bearbeitbar. Blueprints also nur dünn, zum Beispiel für Modell- und Effekt-Zuweisung.
+- **Bauen per Kommandozeile** (Unreal Build Tool), damit Claude selbst kompilieren und Fehler lesen kann.
+- **Einschränkung:** Claude kann das Unreal-Fenster nicht so leicht ansehen wie eine Browser-Seite.
+  Optisches Prüfen läuft über Screenshots, automatische Tests oder dich.
+
+### Was auf dem Rechner noch fehlt
+| Baustein | Stand | Bemerkung |
+|---|---|---|
+| Epic Games Launcher + Unreal Engine 5 | fehlt | ca. 60–100 GB |
+| Visual Studio 2022 (C++-Spieleentwicklung) | fehlt | ca. 30–50 GB, nötig zum Kompilieren |
+| Speicherplatz | 186 GB frei auf C: | reicht, wird aber knapp, wenn das Projekt wächst |
+| Arbeitsspeicher | 16 GB | Unreal läuft, empfohlen sind aber 32 GB |
+| Grafikkarte | RTX 4050 Laptop | Nanite/Lumen laufen, eher mittlere Einstellungen |
+
+## Modelle und Grafik
+- **Am Anfang Platzhalter:** einfache Formen oder kostenlose Sci-Fi-Modelle von **Fab** (Epics Marktplatz).
+  Bei jedem Modell die Lizenz prüfen und in `ASSETS.md` notieren (Quelle, Lizenz, Verwendung).
+- **Eigene Schiffe später:** mit Blender selbst bauen oder mit KI-3D-Generatoren beginnen und dann nacharbeiten.
+- Die Erfahrungen aus Schwarmfront (Flak, Breitseiten, Brücke) dürfen als **Ideen** einfließen. Der Code wird nicht übernommen, weil die Engine eine andere ist.
+
+## Meilensteine
+| | Inhalt | Fertig, wenn |
+|---|---|---|
+| **M0** | Unreal und Visual Studio einrichten, leeres C++-Projekt, Bauen per Kommandozeile | Das Projekt startet, und Claude kann es selbst kompilieren |
+| **M1** | Ein Schiff (Platzhalter) auf einer leeren Schlachtkarte steuern: Kurs, Tempo, Trägheit, Kamera | Ich fahre eine weite Kurve und spüre das Gewicht des Schiffs |
+| **M2** | Breitseiten + Bugwaffe, ein KI-Gegnerschiff, Schaden und Zerstörung | Ich kann ein KI-Schiff im Duell versenken |
+| **M3** | Koop mit 2 Spielern (Gastgeber + 1) gegen 2–3 KI-Schiffe | Zwei Rechner sehen dasselbe Gefecht flüssig |
+| **M4** | 5 Spieler, eine Mission mit Ziel, einfache Absprache-Hilfen (Markierungen auf der Karte) | Eine komplette Partie mit Freunden ist spielbar |
+| später | eigene Schiffsentwürfe im Kathedralen-Stil, Klassen, Spezialbefehle, Steam | — |
+
+## Regeln
+- **Kleinste Version zuerst.** Ein Meilenstein nach dem anderen, jeder wird von mir abgenommen.
+- **Eigene Welt:** Namen, Symbole und Schiffe sind selbst erfunden (siehe Abgrenzung).
+- **Kein Asset ohne geklärte Lizenz.**
+- Am Ende jeder Runde: diese Datei aktualisieren (Stand, Starten, Aufbau) und kurze Testschritte für mich.
+
+## Offene Fragen
+- Name des Spiels und der eigenen Welt (Fraktionen, Gegner: Menschen? Aliens? Etwas ganz Eigenes?)
+- Ansicht: eher Schlachtkarte von oben (taktisch) oder Kamera hinter dem eigenen Schiff, oder beides umschaltbar?
+- Wie lange soll eine Partie ungefähr dauern (10, 20 oder 45 Minuten)?
+- Soll das Spiel irgendwann auf Steam verkauft werden? Davon hängen Lizenzwahl und Rechtsprüfung ab.

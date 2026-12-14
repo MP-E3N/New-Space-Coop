@@ -1,0 +1,29 @@
+/* übernommen aus Schwarmfront src/gefecht/gefecht.css (Kopie vom 2026-12-13):
+   1) der #rauschen-Teil unverändert (Zeilen 74–81 dort),
+   2) Knöpfe und Regler-Feld (#rauschen-knopf, #pause-knopf, #regler-knopf, #regler-feld) im selben Aussehen,
+      aber in einer eigenen Knopfleiste unten rechts statt fester Abstände (Schwarmfront hat dort mehr Knöpfe). */
+
+/* --- 1) Bildrauschen (unverändert) --- */
+#rauschen { display: none; position: fixed; inset: 0; z-index: 59; pointer-events: none; overflow: hidden; }
+#rauschen.an { display: block; }
+#rauschen i { position: absolute; inset: 0; pointer-events: none; }
+#rauschen .korn { background-size: 256px 256px; image-rendering: pixelated; }
+#rauschen .zeilen { background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+  radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.38) 100%); }
+#rauschen .band { display: none; inset: auto 0 auto 0; background: linear-gradient(to right, rgba(255, 255, 255, 0.05), rgba(200, 255, 220, 0.16), rgba(255, 255, 255, 0.04));
+  box-shadow: 0 0 6px rgba(200, 255, 220, 0.2); }
+
+/* --- 2) Knöpfe + Regler-Feld (Aussehen wie Schwarmfront, Lage angepasst) --- */
+#knopfleiste { position: fixed; right: 12px; bottom: 10px; z-index: 70; display: flex; gap: 8px; pointer-events: none; }
+#knopfleiste button { font: 11px Consolas, monospace; letter-spacing: 0.06em; color: #c9a46a; background: rgba(10, 12, 13, 0.8);
+  border: 1px solid #3a4144; padding: 3px 8px; cursor: pointer; pointer-events: auto; }
+#knopfleiste button:hover { color: #ffc870; border-color: #8a6a34; }
+#pause-knopf.an { color: #0a0c0d; background: #e0a040; border-color: #ffc870; }
+#rauschen-knopf.an { color: #8affa8; border-color: #2f6a44; }
+#regler-knopf.an { color: #ffc870; border-color: #8a6a34; }
+#regler-feld { display: none; position: fixed; right: 12px; bottom: 36px; z-index: 70; width: 240px; padding: 8px 10px; pointer-events: auto;
+  font: 11px Consolas, monospace; color: #c9a46a; background: rgba(6, 8, 9, 0.9); border: 1px solid #3a4144; }
+#regler-feld.an { display: block; }
+#regler-feld label { display: flex; justify-content: space-between; margin-top: 4px; letter-spacing: 0.06em; }
+#regler-feld label b { color: #ffc870; font-weight: normal; }
+#regler-feld input[type=range] { width: 100%; accent-color: #e0a040; }

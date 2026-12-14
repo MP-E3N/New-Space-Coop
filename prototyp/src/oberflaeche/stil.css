@@ -1,0 +1,43 @@
+/* ZWECK: Seite und Anzeigen. Stil: nüchterne Konsole, bernsteinfarben (angelehnt an Schwarmfront, eigene Regeln). */
+:root { --bern: #e0a040; --bern-hell: #f2c070; --bern-matt: #7a5a2a; --grund: rgba(12, 13, 14, 0.78); --linie: rgba(224, 160, 64, 0.35); }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Consolas, 'Courier New', monospace; color: var(--bern);
+  overscroll-behavior: none; user-select: none; }
+#leinwand { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+body.zieht #leinwand { cursor: grabbing; }
+
+#hilfe { position: fixed; left: 16px; top: 14px; font-size: 12px; line-height: 1.75; background: var(--grund); border: 1px solid var(--linie);
+  padding: 8px 12px; color: #c9a060; }
+#hilfe b { color: var(--bern-hell); font-weight: normal; border: 1px solid var(--linie); padding: 0 4px; }
+#hilfe.versteckt { display: none; }
+
+#bruecke { position: fixed; left: 16px; bottom: 16px; width: 380px; background: var(--grund); border: 1px solid var(--linie); padding: 10px 14px 12px; }
+#bruecke .kopf { font-size: 11px; letter-spacing: 0.18em; color: var(--bern-matt); border-bottom: 1px solid var(--linie); padding-bottom: 6px; margin-bottom: 8px; }
+#bruecke .reihe { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+#bruecke .etikett { width: 52px; flex: none; font-size: 11px; letter-spacing: 0.14em; color: var(--bern-matt); }
+#bruecke .stufen { display: flex; flex: 1; gap: 4px; }
+#bruecke .stufen button { flex: 1; font: 11px Consolas, monospace; letter-spacing: 0.04em; padding: 4px 0; color: #c9a46a;
+  background: rgba(0, 0, 0, 0.4); border: 1px solid #3a4144; cursor: pointer; }
+#bruecke .stufen button:hover { color: #ffc870; border-color: #8a6a34; }
+#bruecke .stufen button.an { color: #0a0c0d; background: var(--bern); border-color: #ffc870; }
+#bruecke .wert { flex: 1; display: flex; align-items: baseline; gap: 6px; }
+#bruecke .wert b { font-size: 22px; font-weight: normal; color: var(--bern-hell); min-width: 52px; }
+#bruecke .wert small { font-size: 11px; color: var(--bern-matt); }
+#bruecke .balken { position: relative; flex: 1; height: 8px; border: 1px solid var(--linie); align-self: center; margin-left: 8px; }
+#bruecke .balken .ist { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--bern); }
+#bruecke .balken .soll { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: #8affa8; }
+#bruecke .ruderlage { position: relative; flex: 1; height: 10px; border-bottom: 1px solid var(--linie); }
+#bruecke .ruderlage .mitte { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--bern-matt); }
+#bruecke .ruderlage .ist { position: absolute; left: 50%; top: 0; bottom: -1px; width: 8px; margin-left: -4px; background: #8affa8; }
+
+#meldung { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); font-size: 14px; letter-spacing: 0.12em; background: var(--grund);
+  border: 1px solid var(--linie); padding: 6px 14px; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#meldung.sichtbar { opacity: 1; }
+/* S2: Routenzeile */
+#bruecke .routetext { flex: 1; font-size: 11px; color: #c9a060; letter-spacing: 0.03em; }
+#bruecke .routetext b { color: #8affa8; font-weight: normal; letter-spacing: 0.1em; }
+#bruecke .routetext .leer { color: var(--bern-matt); }
+#bruecke .routeweg { font: 11px Consolas, monospace; color: #ff9a6a; background: rgba(0, 0, 0, 0.4); border: 1px solid #6a3a2a; padding: 2px 7px; cursor: pointer; }
+#bruecke .routeweg:hover { color: #ffc870; border-color: #8a6a34; }
+/* S2b: Kurventempo des Autopiloten */
+#bruecke .balken .soll.kurve { background: #ffb84a; box-shadow: 0 0 4px #ffb84a; }
+#bruecke .routetext .kurve { font-style: normal; color: #ffb84a; }
