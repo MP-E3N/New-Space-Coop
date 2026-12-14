@@ -12,6 +12,7 @@
 // REGEL: vorX/vorY/vorKurs = Lage vor dem letzten Schritt; die Grafik blendet damit zwischen zwei Schritten weich über.
 
 import { SCHIFFSTYPEN } from './schiffstypen.js';
+import { erstelleWaffen } from './waffen.js';
 
 const ZWEI_PI = Math.PI * 2;
 const klemme = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -35,6 +36,8 @@ export function erstelleSchiff({ id, typ = 'kreuzer', x = 0, y = 0, kurs = 0, se
     routeVonX: x, routeVonY: y,  // Anfang der aktuellen Strecke (voriger Wegpunkt oder Ort beim Setzen der Route)
     tempoGrenze: null,           // m/s, die der Autopilot vor Kurven höchstens zulässt (null = Stufentempo gilt)
     vorX: x, vorY: y, vorKurs: kurs,
+    waffen: erstelleWaffen(typ), // S3: Breitseiten + Bug (waffen.js)
+    treffer: 0, schadenErhalten: 0, // S3: erhaltene Treffer (S4: Schilde/Hülle)
   };
 }
 

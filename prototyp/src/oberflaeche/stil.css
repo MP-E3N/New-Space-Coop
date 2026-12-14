@@ -41,3 +41,16 @@ body.zieht #leinwand { cursor: grabbing; }
 /* S2b: Kurventempo des Autopiloten */
 #bruecke .balken .soll.kurve { background: #ffb84a; box-shadow: 0 0 4px #ffb84a; }
 #bruecke .routetext .kurve { font-style: normal; color: #ffb84a; }
+/* S3: Waffen und Ziel */
+#bruecke .waffen { display: flex; gap: 6px; flex: 1; }
+#bruecke .waffe { flex: 1; display: flex; flex-direction: column; gap: 2px; opacity: 0.65; font-size: 10px; letter-spacing: 0.08em; }
+#bruecke .waffe.an { opacity: 1; }
+#bruecke .waffe .lade { display: block; height: 4px; background: rgba(255, 184, 74, 0.15); position: relative; }
+#bruecke .waffe .lade i { position: absolute; left: 0; top: 0; bottom: 0; background: #ffb84a; }
+#bruecke .waffe small { font-size: 9px; color: #c9a86a; }
+#bruecke .waffe em { font-style: normal; }
+#bruecke .waffe em.bereit { color: #ffd27a; }
+#bruecke .waffe em.feuer { color: #fff1c9; text-shadow: 0 0 6px #ffb84a; }
+#bruecke .zieltext { font-size: 11px; }
+#bruecke .zieltext .treffer { color: #ffd27a; }
+#bruecke .zieltext .leer { color: var(--bern-matt); }

@@ -34,8 +34,8 @@ erstelleEingabe({
   },
 });
 
-// Zum Nachsehen in der Browser-Konsole (nur lesen): __flottenbund.welt
-window.__flottenbund = { welt };
+// Zum Nachsehen in der Browser-Konsole (nur lesen): __flottenbund.welt, __flottenbund.grafik.waffen.zaehler
+window.__flottenbund = { welt, grafik };
 
 let akku = 0, zuletzt = performance.now();
 function bild(jetzt) {
@@ -43,11 +43,11 @@ function bild(jetzt) {
   zuletzt = jetzt;
   if (!knoepfe.pausiert) {
     akku += dt;
-    while (akku >= DT) { schritt(welt); akku -= DT; }
+    while (akku >= DT) { schritt(welt); grafik.nachSchritt(welt); akku -= DT; } // Ereignisse gelten nur einen Schritt
   }
   const alpha = knoepfe.pausiert ? 1 : akku / DT;
   grafik.zeichne(welt, alpha, dt);
-  hud.aktualisiere(schiffMitId(welt, SPIELER));
+  hud.aktualisiere(schiffMitId(welt, SPIELER), welt);
   rauschen.aktualisiere(dt);
   requestAnimationFrame(bild);
 }

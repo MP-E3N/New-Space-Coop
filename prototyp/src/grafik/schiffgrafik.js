@@ -12,6 +12,7 @@ import { leuchtTextur } from './leuchtbild.js';
 const SPUR_MAX = 800;          // Punkte der Kielspur
 const SPUR_ABSTAND = 15;       // m zwischen zwei Spurpunkten → bis 12 km Spur (ein Vollkreis bei voller Fahrt ≈ 7 km)
 const SPUR_FARBE = [0.35, 0.75, 1.0];
+const FEIND_TOENUNG = new THREE.Color(1.35, 0.62, 0.55);
 
 const metall = (farbe, rau = 0.55) => new THREE.MeshStandardMaterial({ color: farbe, metalness: 0.55, roughness: rau, flatShading: true });
 
@@ -118,6 +119,8 @@ export function erstelleSchiffGrafik(scene) {
       let e = eintraege.get(s.id);
       if (!e) {
         e = { modell: baueModell(TYP(s)), spur: baueSpur() };
+        // S3: fremde Schiffe (Zielschiff, später Gegner) rostrot getönt — WARUM: Freund/Feind auf einen Blick
+        if (s.seite !== 'spieler') e.modell.gruppe.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.color.multiply(FEIND_TOENUNG); });
         scene.add(e.modell.gruppe, e.spur.linie);
         eintraege.set(s.id, e);
       }

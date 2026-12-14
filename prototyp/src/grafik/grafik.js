@@ -1,5 +1,6 @@
 // ZWECK: Bündelt die ganze 3D-Darstellung. Liest den Sim-Zustand und zeichnet ein Bild.
-// LIEFERT: erstelleGrafik(leinwand, { folgeId }) → { zeichne(welt, alpha, dt), kamera,
+// LIEFERT: erstelleGrafik(leinwand, { folgeId }) → { zeichne(welt, alpha, dt), nachSchritt(welt) (nach JEDEM Sim-Schritt:
+//          Schüsse/Treffer in die Effekte, S3), kamera, waffen,
 //          kartenPunkt(clientX, clientY) → { x, y } in Sim-Koordinaten oder null (Klick in den Himmel),
 //          klickPuls(x, y) (kurzer Ring an einem Kartenpunkt) }
 // REGEL: Nur lesen. Die Grafik ändert die Welt nie (Koop: Mitspieler zeichnen später einen empfangenen Zustand).
@@ -12,6 +13,8 @@ import { erstelleSchiffGrafik } from './schiffgrafik.js';
 import { erstelleRoutenGrafik } from './routengrafik.js';
 import { erstelleKamera } from './kamera.js';
 import { lageSchiff } from './lage.js';
+import { erstelleFaecherGrafik } from './faechergrafik.js';
+import { erstelleFlakGrafik } from './waffen/flakgrafik.js';
 
 export function erstelleGrafik(leinwand, { folgeId }) {
   const { renderer, scene, camera } = erstelleSzene(leinwand);
@@ -21,12 +24,16 @@ export function erstelleGrafik(leinwand, { folgeId }) {
   const schiffe = erstelleSchiffGrafik(scene);
   const routen = erstelleRoutenGrafik(scene, { schiffId: folgeId });
   const kamera = erstelleKamera(camera, leinwand, scene);
+  const faecher = erstelleFaecherGrafik(scene, { schiffId: folgeId });
+  const waffen = erstelleFlakGrafik(scene, camera); // S3: Schwarmfront-Optik (gekürzte Kopie)
 
   function zeichne(welt, alpha, dt) {
     const ziel = welt.schiffe.find((s) => s.id === folgeId);
     if (ziel) kamera.aktualisiere(lageSchiff(ziel, alpha), dt);
     schiffe.aktualisiere(welt, alpha, dt);
     routen.aktualisiere(welt, alpha, dt, kamera.abstand);
+    faecher.aktualisiere(welt, alpha);
+    waffen.aktualisiere(welt, alpha, dt);
     karte.aktualisiere(camera.position.x, camera.position.z);
     sterne.folge(camera.position);
     renderer.render(scene, camera);
@@ -43,5 +50,5 @@ export function erstelleGrafik(leinwand, { folgeId }) {
     return { x: treffer.x, y: -treffer.z };
   }
 
-  return { zeichne, kamera, kartenPunkt, klickPuls: routen.klickPuls };
+  return { zeichne, nachSchritt: waffen.nachSchritt, kamera, kartenPunkt, klickPuls: routen.klickPuls, waffen };
 }

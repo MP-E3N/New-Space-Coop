@@ -3,7 +3,7 @@
 Ein 3D-Raumkampfspiel, in dem **mehrere Spieler gemeinsam eine Flotte bilden**. Jeder Spieler ist Kapitän
 **genau eines großen, trägen Kriegsschiffs**. Zusammen kämpfen sie auf einer Schlachtkarte gegen eine KI-Flotte.
 
-**Stand (2026-12-13):** Im Browser-Prototyp ist **S1 – Schiff fahren** abgenommen. **S2 – Wegpunkte** ist gebaut und nach deinem ersten Test nachgebessert (S2b: angehängte Punkte, Tempo vor Kurven). Dein zweiter Test steht noch aus (siehe Abschnitt „Prototyp“ unten).
+**Stand (2026-12-14):** Im Browser-Prototyp sind **S1 – Schiff fahren** und **S2 – Wegpunkte** abgenommen. **S3 – Waffen** sind abgenommen. Als Nächstes kommt S4 (KI-Gegner).
 Unreal ist noch nicht installiert.
 
 **Zuerst ein Browser-Prototyp (Entscheidung 2026-12-13):** Bevor Unreal installiert wird, entsteht in `prototyp/`
@@ -18,8 +18,8 @@ Wenn der Prototyp Spaß macht, wird das Spiel in Unreal richtig gebaut (Meilenst
 | Schritt | Inhalt | Stand |
 |---|---|---|
 | S1 | Schiff fahren: Schubstufen, Ruder, Trägheit, Kamera | abgenommen 2026-12-13 |
-| **S2** | Wegpunkte per Rechtsklick, Autopilot fährt die Route mit Trägheit ab | gebaut 2026-12-13, nachgebessert (S2b), **wartet auf deinen Test** |
-| S3 | Breitseiten + Bugwaffe mit Schwarmfront-Optik | offen |
+| S2 | Wegpunkte per Rechtsklick, Autopilot fährt die Route mit Trägheit ab | abgenommen 2026-12-14 |
+| S3 | Breitseiten + Bugwaffe mit Schwarmfront-Optik, Feuer automatisch, Zielschiff | abgenommen 2026-12-14 |
 | S4 | Ein KI-Gegner, Schaden, Neustart | offen |
 
 ### Starten
@@ -27,7 +27,7 @@ In PowerShell im Ordner `Flottenbund\prototyp`: `npm run dev` startet die Seite 
 Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Wächter für die Trennung Sim/Grafik).
 (Für Claude: Vorschau-Eintrag `flottenbund` in `Projekte\.claude\launch.json`.)
 
-### Steuerung (S1 + S2)
+### Steuerung (S1–S3)
 | Taste | Wirkung |
 |---|---|
 | **W / S** (oder ↑ / ↓) | Schubstufe hoch / runter: STOPP · LANGSAM · HALB · VOLL |
@@ -75,9 +75,23 @@ In der Kurve rutscht es etwas nach außen. Alle Werte stehen in `prototyp/src/si
 - **Erreicht** gilt ein Punkt bei < 200 m Abstand oder wenn das Schiff ihn in < 600 m Abstand passiert hat.
 - Einstellwerte stehen in `ROUTE` in `prototyp/src/sim/route.js`.
 
+### Waffen (S3)
+Alle Waffen feuern **automatisch** (deine Entscheidung): Sobald eine Waffe geladen ist und ein Gegner mit Vorhalt in ihrem Fächer und in Reichweite liegt, schießt sie.
+Deine Aufgabe ist das Manövrieren: das Schiff so drehen, dass der Gegner in einem Fächer liegt.
+| Waffe | Fächer | Reichweite | Nachladen | Salve |
+|---|---|---|---|---|
+| BACKBORD / STEUERBORD (Breitseiten) | 80° quer zur Seite | 4,5 km | 12 s | 6 Rohre nacheinander (< 1 s), 750 m/s, je 10 Schaden |
+| BUG | 24° nach vorn | 6,5 km | 20 s | 1 schweres Geschoss, 1100 m/s, 45 Schaden |
+- **Auf der Karte:** je Waffe ein bernsteinfarbener Fächer bis zur Reichweite. Kräftig = geladen, blass mit Ladebogen am Rand = lädt nach.
+- **Brücke:** Zeile WAFFEN (je Waffe Ladebalken und BEREIT / FEUER / LÄDT n s) und Zeile ZIEL (Abstand, Peilung, Treffer am Zielschiff).
+- **Zielschiff:** steht 4 km rechts voraus (rostrot), schießt nicht zurück und geht nicht kaputt. Das kommt mit S4.
+- **Vorhalt:** Die Geschosse erben das Schiffstempo, gezielt wird mit der relativen Geschwindigkeit. Auch bei voller Fahrt trifft man ein stehendes Ziel.
+- **Optik:** Leuchtspur, Mündungsblitz mit Flammenzunge, Einschlag mit Glutkern, Funken und Glutballen. Am Ende der Reichweite zerlegt sich ein Geschoss in einen kleinen Puff.
+- Werte stehen in `WAFFEN_DATEN` in `prototyp/src/sim/waffen.js`.
+
 ### Aufbau
 - `src/sim/`: reine Spiellogik im festen Takt (30 Hz), ohne Three.js, DOM, `Math.random` und Uhrzeit.
-  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `schiffstypen.js` (Fahrwerte), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
+  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `waffen.js` (S3: Waffen, Zielwahl mit Vorhalt, Salven, Geschosse, Treffer; Ereignisse `welt.ereignisse` gelten nur einen Schritt), `schiffstypen.js` (Fahrwerte), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
   Befehle: `schub`, `ruder`, `route` (Punkte, anhängen ja/nein), `routeLoeschen`. Die Route ist Teil des Schiffszustands (also auch Koop-tauglich).
   Der Autopilot stellt `ruderSoll` und `tempoGrenze` (Kurventempo); `schiff.js` fährt dann höchstens min(Schubstufe, tempoGrenze).
   **Alles, was die Welt ändert, läuft über `befehl(welt, …)`.** Für Koop schickt ein Mitspieler später genau diese Befehle an den Gastgeber.
@@ -85,15 +99,20 @@ In der Kurve rutscht es etwas nach außen. Alle Werte stehen in `prototyp/src/si
   `szene.js`, `sterne.js`, `karte.js` (Gitter + Kartenrand 20 × 20 km), `schiffgrafik.js` (Platzhalter-Rumpf, Triebwerksglühen,
   Positionslichter rot = links / grün = rechts, Kielspur), `routengrafik.js` (Route, Wegpunkte, Lot, Klick-Puls),
   `kamera.js` (Hülle: Schiffslage + Maus + Nebel) um `schwarmkamera.js` (S2c, aus Schwarmfront kopiert, nur Zoomgrenzen angepasst).
-  `grafik.js` liefert außerdem `kartenPunkt(x, y)`: Bildschirmpunkt → Kartenpunkt für den Rechtsklick.
+  `faechergrafik.js` (S3: Schussfächer + Ladebogen), `waffen/shader.js` + `waffen/flakgrafik.js` (S3: Schwarmfront-Optik, siehe unten).
+  `grafik.js` liefert außerdem `nachSchritt(welt)` (nach JEDEM Sim-Schritt aufrufen, übernimmt Schüsse/Treffer in die Effekte) und `kartenPunkt(x, y)`: Bildschirmpunkt → Kartenpunkt für den Rechtsklick.
 - `src/oberflaeche/`: Brückenanzeige mit Routenzeile (`hud.js`), Tasten + Rechtsklick (`eingabe.js`), Knopfleiste + Meldungen (`knoepfe.js`), `stil.css`.
 - `src/main.js`: Hauptschleife (feste Sim-Schritte, Grafik so oft wie möglich).
 - `tests/`: `fahren.mjs` (Anfahren, Bremsweg, Wendekreis, Ruderträgheit, Gleichlauf), `route.mjs` (Wegpunkt erreicht, 4-Punkte-Route,
   Kurven schneiden, kein Pendeln, Punkt hinter/neben dem Schiff, Anhängen, Hand am Ruder, Kartenrand, Gleichlauf; S2b: angehängte
   Punkte nicht überspringen, Bremsen vor der Kehre, wieder Gas danach, nie über der Schubstufe, kein Kreisen),
+  `waffen.mjs` (S3: Fächer je Seite, Reichweite, Nachladen, Salve, Treffer, Vorhalt, Verpuffen, Gleichlauf),
   `reinheit.mjs` (Wächter: `src/sim/` bleibt sauber).
 - **Aus Schwarmfront kopiert** (Herkunft steht jeweils im Dateikopf): `src/grafik/rauschen.js` (unverändert) und `src/grafik/rauschen.css`
-  (`#rauschen`-Teil unverändert, Knöpfe/Regler im gleichen Aussehen). Die Waffen-Optik (`shader.js`, `flakgrafik.js`, `raketengrafik.js`) folgt in S3.
+  (`#rauschen`-Teil unverändert, Knöpfe/Regler im gleichen Aussehen). `src/grafik/schwarmkamera.js` (nur Zoomgrenzen angepasst).
+  S3: `src/grafik/waffen/shader.js` (unverändert) und `src/grafik/waffen/flakgrafik.js` als **gekürzte Kopie** (deine Entscheidung):
+  Spur, Mündungsfeuer, Kern, Glutballen, Funken, Einschlag und Explosion mit den Original-Werten. Türme, Füll-Flak, Gatling, Zerleger, Schrot
+  und Blase sind weggelassen, alles um den Faktor 2,5 vergrößert für die weite Kamera. `raketengrafik.js` wird nicht gebraucht, weil es keine Raketen gibt.
 
 ## Leitidee
 - **Genre-Vorbild:** taktische Flottengefechte, wie man sie aus Spielen wie *Battlefleet Gothic: Armada 2* kennt.

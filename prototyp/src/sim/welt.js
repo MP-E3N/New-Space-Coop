@@ -8,22 +8,35 @@
 //                                                               werden an den Rand gesetzt; bei STOPP geht der Schub auf HALB
 //          { schiff: id, art: 'routeLoeschen' }               — Route weg, Ruder Mitte
 //          Befehle werden gesammelt und am Anfang des nächsten Schritts in fester Reihenfolge angewendet.
+// WAFFEN (S3): feuern automatisch (waffen.js). welt.geschosse = fliegende Geschosse, welt.ereignisse = Schüsse/Treffer
+//          NUR des letzten Schritts (die Grafik übernimmt sie nach jedem Schritt). S3-Ziel: ein stehendes Zielschiff (id 2).
 // REGEL: kein Three.js, kein DOM, kein Math.random, keine Uhrzeit. Gleiche Befehle in gleichen Schritten → gleiche Welt.
 
 import { DT, SCHUB_STUFEN, KARTE_HALB, ruderAusschlag } from './konstanten.js';
 import { erstelleZufall } from './zufall.js';
 import { erstelleSchiff, schrittSchiff } from './schiff.js';
 import { steuereRoute, ROUTE } from './route.js';
+import { schrittWaffen } from './waffen.js';
 
-export function erstelleWelt({ seed = 1 } = {}) {
+/** S3: stehendes Zielschiff schräg rechts voraus — WARUM schräg: zu Beginn liegt es in keinem Fächer, man muss drehen. */
+export const ZIELSCHIFF = Object.freeze({ id: 2, x: 2600, y: 3200, kurs: 300 * Math.PI / 180 });
+
+export function erstelleWelt({ seed = 1, zielschiff = true } = {}) {
   const welt = {
     tick: 0,
     zeit: 0,
     zufall: erstelleZufall(seed),
     schiffe: [],
     eingang: [],
+    geschosse: [],
+    ereignisse: { schuesse: [], treffer: [], verpufft: [] },
   };
   welt.schiffe.push(erstelleSchiff({ id: 1, typ: 'kreuzer', x: 0, y: 0, kurs: 0, seite: 'spieler' }));
+  if (zielschiff) {
+    const z = erstelleSchiff({ ...ZIELSCHIFF, typ: 'kreuzer', seite: 'ziel' });
+    z.waffen = []; // S3: Zielscheibe schießt nicht zurück (S4: KI-Gegner)
+    welt.schiffe.push(z);
+  }
   return welt;
 }
 
@@ -78,6 +91,7 @@ export function schritt(welt) {
     steuereRoute(s);
     schrittSchiff(s, DT);
   }
+  schrittWaffen(welt);
   welt.tick += 1;
   welt.zeit = welt.tick * DT;
 }
