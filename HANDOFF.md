@@ -12,7 +12,8 @@ Repository: https://github.com/MP-E3N/New-Space-Coop
 | S1 | Schiff fahren (Schubstufen, Ruder, Trägheit, Kamera) | **abgenommen** |
 | S2 | Wegpunkte, Autopilot mit Kurventempo und Vorplanen, Schwarmfront-Kamera | **abgenommen** (2026-12-14) |
 | S3 | Breitseiten + Bugwaffe, Feuer automatisch, stehendes Zielschiff, Schwarmfront-Optik | **abgenommen** (2026-12-14) |
-| S4 | KI-Gegner, Schild/Hülle, Zerstörung, Neustart, Schwierigkeit | **abgenommen** (2026-12-14) |
+| S4 | KI-Gegner, Schild/Hülle, Zerstörung, Neustart, Schwierigkeit | **abgenommen** (2026-12-14), gepusht 726dcb0 |
+| S4b | Nutzer-Anmerkungen: Drehen auf der Stelle, nahe Wegpunkte, kleinere Marken | **abgenommen** (2026-12-14) |
 
 **S3 kurz:**
 - Feuer: Alles automatisch (Nutzer-Entscheidung).
@@ -31,9 +32,11 @@ Repository: https://github.com/MP-E3N/New-Space-Coop
 - Tests: 49 grün (`tests/gefecht.mjs` neu). Im Browser geprüft: Anflug, Schildblase, Explosion, Tafel, Neustart mit R.
 - Nicht committet (wie bisher erst nach Abnahme).
 
+**S4b kurz:** `drehMin` 4 °/s im Stand (blendet bis 15 m/s aus). Der Autopilot hält an und dreht auf der Stelle, wenn das Ziel nicht einmal mit 20 m/s in den Wendekreis passt (`routeDrehen`). Ein frisch gesetzter Punkt unter 200 m wird erst nach dem Hindrehen abgehakt (`routeFrisch`). Wegpunkt-Marken ∝ √Abstand, höchstens ×2,2. 52 Tests.
+
 ## Offen / nächste Schritte
-1. **Nutzertest S4** (Testschritte im Chat 2026-12-14). Fertig, wenn ein Duell gewonnen oder verloren werden kann und es Spaß macht.
-2. Danach: committen + pushen, Projekt.md-Stand auf „abgenommen“. Dann ist der Fahrplan S1–S4 durch → mit dem Nutzer klären, wie es weitergeht (mehr Gegner? Koop-Probe im Browser? Unreal?).
+1. S4b ist abgenommen und gepusht.
+2. Der Fahrplan S1–S4 ist durch → mit dem Nutzer klären, wie es weitergeht (mehr Gegner? Koop-Probe im Browser? Unreal?).
 3. Mögliche Stellschrauben nach dem Test: `huelle`/`schild` in `schiffstypen.js`, `KI`/`SCHWIERIGKEIT` in `ki.js`.
 
 ## Regeln (vom Nutzer)
@@ -43,5 +46,5 @@ Repository: https://github.com/MP-E3N/New-Space-Coop
 - Am Ende jedes Schritts `Projekt.md` aktualisieren.
 
 ## Starten / Prüfen
-- `cd prototyp`, dann `npm install` (einmalig), `npm run dev` (http://localhost:5182) und `npm test` (49 Sim-Tests ohne Browser).
+- `cd prototyp`, dann `npm install` (einmalig), `npm run dev` (http://localhost:5182) und `npm test` (52 Sim-Tests ohne Browser).
 - Hinweis für Claude: Ist der Browser-Pane verdeckt, läuft die Sim mit etwa 1 Bild/s in Zeitlupe. Das ist kein Fehler. Zum Prüfen die Sim per `await import('/src/sim/welt.js')` mit `schritt(__flottenbund.welt)` vorspulen.

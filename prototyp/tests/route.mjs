@@ -218,4 +218,40 @@ test('Kein Kreisen: Punkt 500 m quer zum fahrenden Schiff wird erreicht, mit hö
   assert.ok(r.wechsel <= 4, r.wechsel + ' Ruderwechsel');
 });
 
+console.log('Drehen auf der Stelle (S4b)');
+
+test('Im Stand mit hartem Ruder dreht das Schiff auf der Stelle (30 s → mindestens 90°, bewegt sich kaum)', () => {
+  const w = erstelleWelt(); const s = w.schiffe[0];
+  befehl(w, { schiff: 1, art: 'ruder', stufe: 2 }); lauf(w, 30);
+  assert.ok(s.kurs * 180 / Math.PI > 90, 'nur ' + (s.kurs * 180 / Math.PI).toFixed(0) + '°');
+  assert.ok(Math.hypot(s.x, s.y) < 5);
+});
+
+test('Wegpunkt 150 m neben dem stehenden Schiff wird nicht ignoriert: es dreht sich auf der Stelle hin', () => {
+  const w = erstelleWelt(); const s = w.schiffe[0];
+  befehl(w, { schiff: 1, art: 'route', punkte: [{ x: 150, y: 20 }] });
+  let i = 0;
+  for (; i < 90 * TAKT && (i < 2 || s.route.length); i++) schritt(w);
+  assert.equal(s.route.length, 0, 'nicht fertig');
+  const ziel = Math.atan2(150, 20) * 180 / Math.PI, k = s.kurs * 180 / Math.PI;
+  assert.ok(w.zeit > 10, 'sofort abgehakt (' + w.zeit.toFixed(1) + ' s)');
+  assert.ok(Math.abs(k - ziel) < 15, 'Kurs ' + k.toFixed(0) + '° statt ' + ziel.toFixed(0) + '°');
+  assert.ok(Math.hypot(s.x, s.y) < 30, 'ist ' + Math.hypot(s.x, s.y).toFixed(0) + ' m weggefahren');
+});
+
+test('Wegpunkt 400 m quer bei HALB: hält an, dreht auf der Stelle und fährt hin (statt zu kreisen)', () => {
+  const w = erstelleWelt(); const s = w.schiffe[0];
+  befehl(w, { schiff: 1, art: 'schub', stufe: 2 }); lauf(w, 40);
+  const p = { x: s.x + 400, y: s.y };
+  befehl(w, { schiff: 1, art: 'route', punkte: [p] });
+  let gedreht = false, min = Infinity;
+  for (let i = 0; i < 200 * TAKT && (i < 2 || s.route.length); i++) {
+    schritt(w); if (s.routeDrehen && s.tempoGrenze === 0) gedreht = true;
+    min = Math.min(min, Math.hypot(s.x - p.x, s.y - p.y));
+  }
+  assert.ok(gedreht, 'nie auf der Stelle gedreht');
+  assert.equal(s.route.length, 0, 'nicht erreicht');
+  assert.ok(min <= ROUTE.annahme + 1, 'nur auf ' + min.toFixed(0) + ' m');
+});
+
 if (fehler) { console.log(fehler + ' Test(s) fehlgeschlagen'); process.exit(1); }

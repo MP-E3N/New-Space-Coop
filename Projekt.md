@@ -21,10 +21,11 @@ Wenn der Prototyp Spaß macht, wird das Spiel in Unreal richtig gebaut (Meilenst
 | S2 | Wegpunkte per Rechtsklick, Autopilot fährt die Route mit Trägheit ab | abgenommen 2026-12-14 |
 | S3 | Breitseiten + Bugwaffe mit Schwarmfront-Optik, Feuer automatisch, Zielschiff | abgenommen 2026-12-14 |
 | S4 | KI-Gegner (Schwierigkeit wählbar), Schild + Hülle, Zerstörung, Neustart | abgenommen 2026-12-14 |
+| S4b | Deine Anmerkungen: Drehen auf der Stelle, nahe Wegpunkte, kleinere Wegpunkt-Marken | abgenommen 2026-12-14 |
 
 ### Starten
 In PowerShell im Ordner `Flottenbund\prototyp`: `npm run dev` startet die Seite auf **http://localhost:5182**.
-Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen, Gefecht, Wächter für die Trennung Sim/Grafik; 49 Tests).
+Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen, Gefecht, Wächter für die Trennung Sim/Grafik; 52 Tests).
 (Für Claude: Vorschau-Eintrag `flottenbund` in `Projekte\.claude\launch.json`.)
 
 ### Steuerung (S1–S4)
@@ -90,6 +91,13 @@ Deine Aufgabe ist das Manövrieren: das Schiff so drehen, dass der Gegner in ein
 - **Vorhalt:** Die Geschosse erben das Schiffstempo, gezielt wird mit der relativen Geschwindigkeit. Auch bei voller Fahrt trifft man ein stehendes Ziel.
 - **Optik:** Leuchtspur, Mündungsblitz mit Flammenzunge, Einschlag mit Glutkern, Funken und Glutballen. Am Ende der Reichweite zerlegt sich ein Geschoss in einen kleinen Puff.
 - Werte stehen in `WAFFEN_DATEN` in `prototyp/src/sim/waffen.js`.
+
+### Drehen auf der Stelle (S4b, deine Anmerkungen nach S4)
+- **Manövrierdüsen:** Im Stand dreht das Schiff mit hartem Ruder jetzt 4 °/s (vorher 1,2 °/s), 180° dauern etwa 47 s. Die Düsen blenden bis 15 m/s aus. Bei Fahrt bleibt der weite Wendekreis wie in S1.
+- **Wegpunkt zu nah neben oder hinter dem Schiff:** Liegt er so, dass das Schiff ihn selbst mit Kurventempo (20 m/s) nicht im Bogen erreicht, nimmt der Autopilot alle Fahrt weg und dreht auf der Stelle, bis der Bug hinzeigt. Danach fährt er los. In der Brücke steht dann „hält an und dreht auf der Stelle“.
+- **Wegpunkt dicht am Schiff (unter 200 m):** Vorher wurde er sofort abgehakt, und nichts passierte. Jetzt dreht sich das Schiff erst hin. Ein Klick dicht neben das Schiff heißt also: Dreh dich dorthin.
+- **Wegpunkt-Marken:** Sie wachsen beim Herauszoomen nur noch mit der Wurzel des Abstands und höchstens auf das 2,2-Fache. Vorher wuchsen sie linear bis aufs 7-Fache, ein Ring war dann fast 1 km groß.
+- Werte: `drehMin`/`drehMinBis` in `schiffstypen.js`, `drehenAb`/`drehenBis` in `ROUTE` (`route.js`).
 
 ### KI-Gegner und Schaden (S4)
 Deine Entscheidungen: **ein Schild ums ganze Schiff, der nachlädt**, **Duell etwa 3–4 Minuten**, **Schwierigkeit wählbar**.

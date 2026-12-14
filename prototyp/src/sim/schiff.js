@@ -34,6 +34,8 @@ export function erstelleSchiff({ id, typ = 'kreuzer', x = 0, y = 0, kurs = 0, se
     route: [],                   // Wegpunkte [{ x, y }], der erste ist das aktuelle Ziel (S2)
     routeAnflug: false,          // true, sobald das aktuelle Ziel einmal vor dem Bug lag (für „vorbeigefahren“)
     routeGerade: false,          // Ziel liegt im eigenen Wendekreis → erst geradeaus (route.js, mit Schaltabstand)
+    routeDrehen: false,          // S4b: hält an und dreht auf der Stelle zum Ziel (route.js 7)
+    routeFrisch: false,          // S4b: erster Punkt frisch gesetzt, Bug zeigt noch nicht hin (naher Punkt wird nicht sofort abgehakt)
     routeVonX: x, routeVonY: y,  // Anfang der aktuellen Strecke (voriger Wegpunkt oder Ort beim Setzen der Route)
     tempoGrenze: null,           // m/s, die der Autopilot vor Kurven höchstens zulässt (null = Stufentempo gilt)
     kursSoll: null,              // S4: Kurs-Autopilot (Befehl 'kurs', z. B. von der KI) — null = aus
@@ -62,7 +64,10 @@ export function wendeRadius(t, fahrt) {
 
 /** Drehrate bei hartem Ruder und gegebener Fahrt (rad/s, eingeschwungen). */
 export function drehVoll(t, fahrt) {
-  return Math.max(t.drehMin, Math.max(0, fahrt) / wendeRadius(t, Math.max(0, fahrt)));
+  // S4b: Manövrierdüsen wirken im Stand voll und blenden bis drehMinBis aus — WARUM: im Stand soll das Schiff auf der
+  // Stelle drehen, bei Fahrt aber den weiten Wendekreis behalten (Fahrgefühl S1).
+  const v = Math.max(0, fahrt);
+  return Math.max(t.drehMin * klemme(1 - v / t.drehMinBis, 0, 1), v / wendeRadius(t, v), 1e-4);
 }
 
 export function schrittSchiff(s, dt) {

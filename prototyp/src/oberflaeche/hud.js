@@ -169,7 +169,7 @@ function routeText(s) {
   const naechster = weg;
   for (let i = 1; i < n; i++) weg += Math.hypot(s.route[i].x - s.route[i - 1].x, s.route[i].y - s.route[i - 1].y);
   const r = (m) => Math.round(m / 100) * 100;
-  const kurve = s.tempoGrenze === null ? ''
+  const kurve = s.routeDrehen ? '<br><i class="kurve">hält an und dreht auf der Stelle</i>' : s.tempoGrenze === null ? ''
     : '<br><i class="kurve">drosselt für Kurve · Soll ' + Math.round(Math.min(s.tempoGrenze, TYP(s).tempo[s.schubStufe])) + ' m/s</i>';
   return '<b>AUTOPILOT</b> · ' + n + (n === 1 ? ' Punkt' : ' Punkte') + ' · nächster ' + km(r(naechster))
     + (n > 1 ? ' · gesamt ' + km(r(weg)) : '') + kurve;

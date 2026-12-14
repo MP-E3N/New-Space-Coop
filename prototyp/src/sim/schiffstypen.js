@@ -11,7 +11,9 @@ export const SCHIFFSTYPEN = Object.freeze({
     verzoegerung: 1.7,                           // m/s² → VOLL auf STOPP in ~53 s (Gegenschub ist schwächer)
     ruderTempo: 0.4,                             // Ausschlag je Sekunde → von MITTE auf HART in 2,5 s
     wendeRadius: [380, 1100],                    // m bei hartem Ruder: bei Kriechfahrt … bei voller Fahrt
-    drehMin: 1.2 * Math.PI / 180,                // rad/s bei hartem Ruder im Stand (Manövrierdüsen)
+    drehMin: 4 * Math.PI / 180,                  // rad/s bei hartem Ruder im Stand (Manövrierdüsen) — Nutzerwunsch S4b: auf der
+                                                 // Stelle drehen können (180° in etwa 47 s)
+    drehMinBis: 15,                              // m/s: bis zu diesem Tempo blenden die Manövrierdüsen aus
     drehTraegheit: 2.2,                          // s, Zeitkonstante, bis die Drehrate dem Ruder folgt
     querDaempfung: 0.45,                         // 1/s, wie schnell das Seitwärtsrutschen in der Kurve abklingt
     // S4: Schaden (Nutzer: ein Schild ums ganze Schiff, lädt nach; Duell etwa 3–4 Minuten)

@@ -18,6 +18,11 @@
 //     WARUM Dämpfung: Ruder und Drehung sind träge; ohne Gegenruder vor dem Ziel-Kurs schießt das Schiff über und pendelt.
 //  5) Liegt das Ziel trotzdem im eigenen Wendekreis, fährt es langsam geradeaus, bis das Ziel außerhalb liegt, und dreht dann.
 //  6) Erreicht: näher als ROUTE.annahme, ODER vorbeigefahren (lag schon einmal vorn, jetzt seitlich/hinten und nah).
+//  7) DREHEN AUF DER STELLE (S4b, Nutzer: „Wegpunkt nah am Schiff wird ignoriert, das Schiff soll sich auf der Stelle drehen“):
+//     a) Liegt das Ziel so nah neben/hinter dem Schiff, dass es selbst mit Kurventempo nicht in den Wendekreis passt, nimmt
+//        der Autopilot alle Fahrt weg (tempoGrenze 0) und dreht mit den Manövrierdüsen auf der Stelle, bis der Bug hinzeigt.
+//     b) Frisch gesetzter Punkt näher als ROUTE.annahme: Er gilt erst als erreicht, wenn der Bug hinzeigt — vorher wurde er
+//        sofort abgehakt und es passierte nichts. So heißt „Klick dicht neben das Schiff“: dreh dich dorthin.
 // REGEL: nur Daten der Welt, kein Zufall. Nach dem letzten Wegpunkt: Ruder Mitte, keine Tempogrenze, geradeaus weiter.
 
 import { TYP, tempoLaengs, wendeRadius, drehVoll } from './schiff.js';
@@ -39,6 +44,8 @@ export const ROUTE = Object.freeze({
   bremsReserve: 0.8,     // mit diesem Anteil der echten Verzögerung wird der Bremsweg geplant
   eckeAb: 0.17,          // rad (≈ 10°): flachere Ecken brauchen keine Tempoplanung
   kreisReserve: 0.8,     // beim Eindrehen: Wendekreis höchstens 80 % des Kreises, der das Ziel gerade noch trifft
+  drehenAb: 0.6,         // rad (≈ 35°): Drehen auf der Stelle erst, wenn das Ziel mindestens so weit neben dem Bug liegt (S4b)
+  drehenBis: 0.12,       // rad (≈ 7°): bis hierhin wird auf der Stelle gedreht, dann geht es los
 });
 
 const klemme = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -130,6 +137,7 @@ function bogenVorlauf(radius, fahrt, winkel, lRaus) {
 
 function routeEnde(s) {
   s.ruderSoll = 0; s.ruderStufe = 0; s.tempoGrenze = null; s.routeAnflug = false; s.routeGerade = false;
+  s.routeDrehen = false; s.routeFrisch = false;
 }
 
 export function steuereRoute(s) {
@@ -144,10 +152,13 @@ export function steuereRoute(s) {
     const dist = abstand(s.x, s.y, z.x, z.y);
     const rel = kurzWinkel(peilung(s.x, s.y, z.x, z.y) - s.kurs);
     if (Math.abs(rel) < ROUTE.anflug) s.routeAnflug = true;
+    if (Math.abs(rel) < 2 * ROUTE.drehenBis) s.routeFrisch = false; // Bug zeigt hin → ab jetzt normale Regeln
     const vorbei = s.routeAnflug && dist < ROUTE.vorbei && Math.abs(rel) > Math.PI / 2;
     if (dist > umschaltAbstand(s, fahrt, radius, rel) && !vorbei) break;
+    // 7b) frisch gesetzter naher Punkt: erst hindrehen, dann abhaken
+    if (s.routeFrisch && dist < ROUTE.annahme) { s.routeDrehen = true; break; }
     s.route.shift();
-    s.routeAnflug = false; s.routeGerade = false;
+    s.routeAnflug = false; s.routeGerade = false; s.routeDrehen = false; s.routeFrisch = false;
     s.routeVonX = z.x; s.routeVonY = z.y;
     if (!s.route.length) { routeEnde(s); return; }
   }
@@ -157,6 +168,22 @@ export function steuereRoute(s) {
   const rel = kurzWinkel(peilung(s.x, s.y, z.x, z.y) - s.kurs);
   const voll = drehVoll(t, fahrt);
   let drehWunsch = klemme(rel / ROUTE.zeitKurs, -voll, voll);
+
+  // 7a) Ziel passt nicht einmal mit Kurventempo in den Wendekreis → anhalten und auf der Stelle drehen
+  if (!s.routeDrehen && Math.abs(rel) > ROUTE.drehenAb) {
+    const rMin = wendeRadius(t, Math.min(ROUTE.kurveMin, fahrt)) * ROUTE.rutschen, seite = Math.sign(rel);
+    const mx = s.x + Math.cos(s.kurs) * rMin * seite, my = s.y - Math.sin(s.kurs) * rMin * seite;
+    if (abstand(z.x, z.y, mx, my) < rMin) s.routeDrehen = true;
+  }
+  if (s.routeDrehen) {
+    if (Math.abs(rel) < ROUTE.drehenBis && !(dist < ROUTE.annahme)) s.routeDrehen = false;
+    else {
+      s.routeGerade = false;
+      s.ruderSoll = klemme((drehWunsch + ROUTE.daempfung * (drehWunsch - s.drehrate)) / voll, -1, 1);
+      s.tempoGrenze = 0;
+      return;
+    }
+  }
 
   // Ziel im Wendekreis auf der Drehseite? Dann erst geradeaus (und langsam), sonst kreist das Schiff um den Punkt.
   // Mit Schaltabstand (rein unter 97 %, raus über 103 % des Radius) — WARUM: genau an der Kreisgrenze pendelte das Ruder.

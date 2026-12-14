@@ -109,7 +109,10 @@ function wendeAn(welt, b) {
     s.route = []; s.routeAnflug = false; s.tempoGrenze = null;
     s.ruderStufe = 0; s.ruderSoll = 0;
   } else if (b.art === 'route') {
-    if (!b.anhaengen || !s.route.length) { s.route = []; s.routeAnflug = false; s.routeGerade = false; s.routeVonX = s.x; s.routeVonY = s.y; }
+    if (!b.anhaengen || !s.route.length) {
+      s.route = []; s.routeAnflug = false; s.routeGerade = false; s.routeVonX = s.x; s.routeVonY = s.y;
+      s.routeDrehen = false; s.routeFrisch = true; // S4b
+    }
     s.route.push(...b.punkte.map((p) => ({ ...p })));
     if (s.route.length > ROUTE.maxPunkte) s.route.length = ROUTE.maxPunkte;
     s.ruderStufe = 0;

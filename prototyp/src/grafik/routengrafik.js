@@ -89,7 +89,9 @@ export function erstelleRoutenGrafik(scene, { schiffId }) {
     const s = welt.schiffe.find((x) => x.id === schiffId);
     gruppe.visible = !!s;
     if (!s) return;
-    const m = Math.max(0.6, Math.min(7, abstand / 1900)); // Maßstab: Marken bleiben beim Zoomen etwa gleich groß
+    // Maßstab der Marken. S4b (Nutzer: „Wegpunkte beim Rauszoomen nicht so riesig“): wachsen nur noch mit der Wurzel des
+    // Abstands und höchstens auf das 2,2-Fache — vorher linear bis 7-fach, ein Ring war dann fast 1 km groß.
+    const m = Math.max(0.6, Math.min(2.2, Math.sqrt(abstand / 1900)));
     const lage = lageSchiff(s, alpha);
 
     lotGeo.attributes.position.array.set([lage.x, -12, lage.z, lage.x, H, lage.z]);
