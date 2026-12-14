@@ -4,6 +4,8 @@ Einstieg für die nächste Sitzung. Ausführlich: `Projekt.md` (Stand, Steuerung
 Repository: https://github.com/MP-E3N/New-Space-Coop
 
 ## Hier stehen geblieben (2026-12-14, abends)
+- **Der Fahrplan S1–S4 ist komplett abgenommen und gepusht** (letzter Commit 0f02cb2, 52 Tests grün). Nichts ist offen oder uncommittet.
+- **Nächste Sitzung:** Erst mit dem Nutzer klären, wie es weitergeht. Zur Wahl stehen: mehr KI-Gegner (2–3 Schiffe), eine Koop-Probe im Browser (zwei Spieler, je ein Schiff) oder der Wechsel zu Unreal (M0: Unreal + Visual Studio installieren, etwa 100–150 GB).
 - Browser-Prototyp in `prototyp/` (Three.js + Vite, Port 5182). Er testet das Grundgefühl, bevor in Unreal gebaut wird.
 - Arbeitsweise: **immer nur ein Schritt**, dann Testschritte geben und auf das OK des Nutzers warten.
 
@@ -13,7 +15,7 @@ Repository: https://github.com/MP-E3N/New-Space-Coop
 | S2 | Wegpunkte, Autopilot mit Kurventempo und Vorplanen, Schwarmfront-Kamera | **abgenommen** (2026-12-14) |
 | S3 | Breitseiten + Bugwaffe, Feuer automatisch, stehendes Zielschiff, Schwarmfront-Optik | **abgenommen** (2026-12-14) |
 | S4 | KI-Gegner, Schild/Hülle, Zerstörung, Neustart, Schwierigkeit | **abgenommen** (2026-12-14), gepusht 726dcb0 |
-| S4b | Nutzer-Anmerkungen: Drehen auf der Stelle, nahe Wegpunkte, kleinere Marken | **abgenommen** (2026-12-14) |
+| S4b | Nutzer-Anmerkungen: Drehen auf der Stelle, nahe Wegpunkte, kleinere Marken | **abgenommen** (2026-12-14), gepusht 0f02cb2 |
 
 **S3 kurz:**
 - Feuer: Alles automatisch (Nutzer-Entscheidung).
@@ -30,14 +32,13 @@ Repository: https://github.com/MP-E3N/New-Space-Coop
 - `erstelleWelt({ gegner: 'ki' | 'ziel' | 'keiner' })`: Standard bleibt `'ziel'` für die alten Tests, das Spiel nimmt `'ki'`.
 - Grafik: Schildblase blitzt bei Schildtreffern, dunkles Wrack, Explosionskette. Brücke: RUMPF, ZIEL mit Balken und KI-Lage, Tafel SIEG/NIEDERLAGE.
 - Tests: 49 grün (`tests/gefecht.mjs` neu). Im Browser geprüft: Anflug, Schildblase, Explosion, Tafel, Neustart mit R.
-- Nicht committet (wie bisher erst nach Abnahme).
 
 **S4b kurz:** `drehMin` 4 °/s im Stand (blendet bis 15 m/s aus). Der Autopilot hält an und dreht auf der Stelle, wenn das Ziel nicht einmal mit 20 m/s in den Wendekreis passt (`routeDrehen`). Ein frisch gesetzter Punkt unter 200 m wird erst nach dem Hindrehen abgehakt (`routeFrisch`). Wegpunkt-Marken ∝ √Abstand, höchstens ×2,2. 52 Tests.
 
 ## Offen / nächste Schritte
-1. S4b ist abgenommen und gepusht.
-2. Der Fahrplan S1–S4 ist durch → mit dem Nutzer klären, wie es weitergeht (mehr Gegner? Koop-Probe im Browser? Unreal?).
-3. Mögliche Stellschrauben nach dem Test: `huelle`/`schild` in `schiffstypen.js`, `KI`/`SCHWIERIGKEIT` in `ki.js`.
+1. Mit dem Nutzer den nächsten Schritt wählen (siehe oben). Danach wie bisher: einen kleinen Schritt bauen, Testschritte geben, auf die Abnahme warten.
+2. Stellschrauben, falls das Duell nachjustiert werden soll: `huelle`/`schild` und `drehMin` in `schiffstypen.js`, `KI`/`SCHWIERIGKEIT` in `ki.js`, `drehenAb`/`drehenBis` in `ROUTE` (`route.js`).
+3. Rückfragen vorab, falls mehr Gegner kommen: Sollen die KI-Schiffe zusammenarbeiten (Formation, Ziel bündeln) oder einzeln kämpfen? Gleiche Schiffsklasse oder eine zweite, kleinere?
 
 ## Regeln (vom Nutzer)
 - `src/sim/` ist reine Logik: 30 Hz, kein Three.js/DOM/`Math.random`/Uhrzeit. Der Wächter ist `tests/reinheit.mjs`. Alles läuft über `befehl(welt, …)` (Koop-Vorbereitung).
