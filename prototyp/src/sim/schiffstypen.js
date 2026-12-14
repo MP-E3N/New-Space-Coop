@@ -14,5 +14,10 @@ export const SCHIFFSTYPEN = Object.freeze({
     drehMin: 1.2 * Math.PI / 180,                // rad/s bei hartem Ruder im Stand (Manövrierdüsen)
     drehTraegheit: 2.2,                          // s, Zeitkonstante, bis die Drehrate dem Ruder folgt
     querDaempfung: 0.45,                         // 1/s, wie schnell das Seitwärtsrutschen in der Kurve abklingt
+    // S4: Schaden (Nutzer: ein Schild ums ganze Schiff, lädt nach; Duell etwa 3–4 Minuten)
+    huelle: 480,                                 // Rumpfpunkte — 0 = zerstört
+    schild: 100,                                 // fängt Schaden ab, bevor die Hülle etwas abbekommt
+    schildPause: 15,                             // s ohne Treffer, bis der Schild wieder lädt (länger als eine Nachladezeit)
+    schildLaden: 3,                              // Punkte je Sekunde beim Nachladen (leer → voll in 33 s)
   }),
 });

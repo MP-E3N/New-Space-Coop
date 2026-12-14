@@ -1,5 +1,7 @@
 // ZWECK: Der ganze Spielzustand als Daten und der feste Simulationsschritt.
-// LIEFERT: erstelleWelt({ seed }) → welt · befehl(welt, b) · schritt(welt) · schiffMitId(welt, id) · kopiereWelt(welt)
+// LIEFERT: erstelleWelt({ seed, gegner, schwierigkeit }) → welt · befehl(welt, b) · schritt(welt) · schiffMitId(welt, id)
+//          kopiereWelt(welt) · neustart(welt, { seed, gegner, schwierigkeit }) (S4: setzt dieselbe Welt zurück, welt.runde + 1)
+//          gegner: 'ki' (S4: KI-Gegner, im Spiel) · 'ziel' (S3: stehendes Zielschiff, für Tests) · 'keiner'
 // BEFEHLE (die einzige Art, wie Spieler/KI die Welt ändern — WARUM: später schicken Mitspieler genau diese an den Gastgeber):
 //          { schiff: id, art: 'schub',  stufe: 0..3 }
 //          { schiff: id, art: 'ruder',  stufe: -2..2 }        — Hand am Ruder: beendet eine laufende Route
@@ -7,7 +9,10 @@
 //                                                             — neue Route (oder anhängen); Punkte außerhalb der Karte
 //                                                               werden an den Rand gesetzt; bei STOPP geht der Schub auf HALB
 //          { schiff: id, art: 'routeLoeschen' }               — Route weg, Ruder Mitte
+//          { schiff: id, art: 'kurs', kurs: rad }             — S4: Kurs halten (Kurs-Autopilot; die KI lenkt so)
+//          Zerstörte Schiffe nehmen keine Befehle mehr an.
 //          Befehle werden gesammelt und am Anfang des nächsten Schritts in fester Reihenfolge angewendet.
+// SCHADEN/KI (S4): schaden.js (Schild, Hülle, welt.ende), ki.js (Gegner gibt Befehle wie ein Spieler).
 // WAFFEN (S3): feuern automatisch (waffen.js). welt.geschosse = fliegende Geschosse, welt.ereignisse = Schüsse/Treffer
 //          NUR des letzten Schritts (die Grafik übernimmt sie nach jedem Schritt). S3-Ziel: ein stehendes Zielschiff (id 2).
 // REGEL: kein Three.js, kein DOM, kein Math.random, keine Uhrzeit. Gleiche Befehle in gleichen Schritten → gleiche Welt.
@@ -15,28 +20,52 @@
 import { DT, SCHUB_STUFEN, KARTE_HALB, ruderAusschlag } from './konstanten.js';
 import { erstelleZufall } from './zufall.js';
 import { erstelleSchiff, schrittSchiff } from './schiff.js';
-import { steuereRoute, ROUTE } from './route.js';
+import { steuereRoute, steuereKurs, ROUTE } from './route.js';
 import { schrittWaffen } from './waffen.js';
+import { schrittSchilde, pruefeEnde } from './schaden.js';
+import { steuereKi, erstelleKi, SCHWIERIGKEIT } from './ki.js';
 
 /** S3: stehendes Zielschiff schräg rechts voraus — WARUM schräg: zu Beginn liegt es in keinem Fächer, man muss drehen. */
 export const ZIELSCHIFF = Object.freeze({ id: 2, x: 2600, y: 3200, kurs: 300 * Math.PI / 180 });
+/** S4: KI-Gegner startet gut 9 km entfernt, rechts voraus, mit Kurs ungefähr auf den Spieler zu. */
+export const GEGNER_START = Object.freeze({ id: 2, x: 2500, y: 9000, kurs: 195 * Math.PI / 180 });
 
-export function erstelleWelt({ seed = 1, zielschiff = true } = {}) {
+export function erstelleWelt({ seed = 1, gegner = 'ziel', schwierigkeit = 'normal' } = {}) {
   const welt = {
+    runde: 1,
+    schwierigkeit: SCHWIERIGKEIT[schwierigkeit] ? schwierigkeit : 'normal',
+    ende: null,              // S4: { sieger: 'spieler' | 'gegner', zeit }
     tick: 0,
     zeit: 0,
     zufall: erstelleZufall(seed),
     schiffe: [],
     eingang: [],
     geschosse: [],
-    ereignisse: { schuesse: [], treffer: [], verpufft: [] },
+    ereignisse: { schuesse: [], treffer: [], verpufft: [], zerstoert: [] },
   };
   welt.schiffe.push(erstelleSchiff({ id: 1, typ: 'kreuzer', x: 0, y: 0, kurs: 0, seite: 'spieler' }));
-  if (zielschiff) {
+  if (gegner === 'ziel') {
     const z = erstelleSchiff({ ...ZIELSCHIFF, typ: 'kreuzer', seite: 'ziel' });
-    z.waffen = []; // S3: Zielscheibe schießt nicht zurück (S4: KI-Gegner)
+    z.waffen = []; // S3: Zielscheibe schießt nicht zurück
     welt.schiffe.push(z);
+  } else if (gegner === 'ki') {
+    const W = SCHWIERIGKEIT[welt.schwierigkeit];
+    const g = erstelleSchiff({ ...GEGNER_START, typ: 'kreuzer', seite: 'gegner' });
+    g.ki = erstelleKi();
+    g.nachladeFaktor = W.nachlade; g.streuFaktor = W.streu;
+    g.huelle = g.huelleMax = Math.round(g.huelleMax * W.huelle);
+    g.schubStufe = 3;
+    welt.schiffe.push(g);
   }
+  return welt;
+}
+
+/** S4: Neustart IN derselben Welt (Bedienung, Grafik und Eingabe halten eine Referenz darauf). */
+export function neustart(welt, optionen = {}) {
+  const runde = (welt.runde ?? 1) + 1;
+  const neu = erstelleWelt(optionen);
+  for (const k of Object.keys(welt)) delete welt[k];
+  Object.assign(welt, neu, { runde });
   return welt;
 }
 
@@ -48,11 +77,12 @@ const aufKarte = (v) => Math.max(-KARTE_HALB, Math.min(KARTE_HALB, v));
 
 /** Nimmt einen Befehl entgegen. Ungültige Befehle werden verworfen (false), damit Fremdeingaben nichts kaputt machen. */
 export function befehl(welt, b) {
-  if (!b || !schiffMitId(welt, b.schiff)) return false;
+  if (!b || !schiffMitId(welt, b.schiff) || schiffMitId(welt, b.schiff).zerstoert) return false;
   let sauber = null;
   if (b.art === 'schub' && ganzImBereich(b.stufe, 0, SCHUB_STUFEN.length - 1)) sauber = { schiff: b.schiff, art: b.art, stufe: b.stufe };
   else if (b.art === 'ruder' && ganzImBereich(b.stufe, -2, 2)) sauber = { schiff: b.schiff, art: b.art, stufe: b.stufe };
   else if (b.art === 'routeLoeschen') sauber = { schiff: b.schiff, art: b.art };
+  else if (b.art === 'kurs' && Number.isFinite(b.kurs)) sauber = { schiff: b.schiff, art: b.art, kurs: ((b.kurs % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) };
   else if (b.art === 'route' && Array.isArray(b.punkte) && b.punkte.length >= 1 && b.punkte.length <= ROUTE.maxPunkte
     && b.punkte.every(punktOk)) {
     sauber = { schiff: b.schiff, art: b.art, anhaengen: b.anhaengen === true,
@@ -65,9 +95,13 @@ export function befehl(welt, b) {
 
 function wendeAn(welt, b) {
   const s = schiffMitId(welt, b.schiff);
-  if (!s) return;
+  if (!s || s.zerstoert) return;
+  if (b.art !== 'schub') s.kursSoll = null; // Ruder, Route oder neuer Kurs: der alte Kurs-Autopilot endet
   if (b.art === 'schub') s.schubStufe = b.stufe;
-  else if (b.art === 'ruder') {
+  else if (b.art === 'kurs') {
+    s.kursSoll = b.kurs;
+    s.route = []; s.routeAnflug = false; s.tempoGrenze = null;
+  } else if (b.art === 'ruder') {
     s.ruderStufe = b.stufe;
     s.ruderSoll = ruderAusschlag(b.stufe);
     s.route = []; s.routeAnflug = false; s.tempoGrenze = null;
@@ -87,11 +121,15 @@ export function schritt(welt) {
   const eingang = welt.eingang;
   welt.eingang = [];
   for (const b of eingang) wendeAn(welt, b);
+  steuereKi(welt, befehl); // Befehle der KI gelten ab dem nächsten Schritt, wie die des Spielers
   for (const s of welt.schiffe) {
     steuereRoute(s);
+    steuereKurs(s);
     schrittSchiff(s, DT);
   }
   schrittWaffen(welt);
+  schrittSchilde(welt);
+  pruefeEnde(welt);
   welt.tick += 1;
   welt.zeit = welt.tick * DT;
 }

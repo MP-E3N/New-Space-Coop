@@ -1,5 +1,6 @@
 // ZWECK: Autopilot für Wegpunkte (S2). Lenkt das Schiff die Route ab und nimmt vor engen Kurven Fahrt weg.
 // LIEFERT: steuereRoute(schiff) — einmal je Sim-Schritt VOR schrittSchiff aufrufen · ROUTE (Einstellwerte)
+//          steuereKurs(schiff) — S4: hält schiff.kursSoll mit demselben Lenkregler (ohne Route), z. B. für die KI
 //          kurvenPlan(schiff) → [{ i, winkel, tempo }] (für Tests/Anzeige: geplantes Kurventempo je Ecke)
 // WIE:
 //  1) Ziel = erster Wegpunkt. Peilung zum Ziel → Kursfehler.
@@ -171,4 +172,14 @@ export function steuereRoute(s) {
 
   s.ruderSoll = klemme((drehWunsch + ROUTE.daempfung * (drehWunsch - s.drehrate)) / voll, -1, 1);
   s.tempoGrenze = tempoGrenze(s, t, rel, dist, imKreis);
+}
+
+/** S4: Kurs halten (Befehl 'kurs'). Gleicher Lenkregler wie beim Wegpunkt (Gegenruder gegen Überschießen), keine Tempogrenze. */
+export function steuereKurs(s) {
+  if (s.kursSoll === null || s.kursSoll === undefined || s.route.length) return;
+  const voll = drehVoll(TYP(s), Math.max(0, tempoLaengs(s)));
+  const rel = kurzWinkel(s.kursSoll - s.kurs);
+  const drehWunsch = klemme(rel / ROUTE.zeitKurs, -voll, voll);
+  s.ruderSoll = klemme((drehWunsch + ROUTE.daempfung * (drehWunsch - s.drehrate)) / voll, -1, 1);
+  s.tempoGrenze = null;
 }

@@ -3,6 +3,7 @@
 //          Schüsse/Treffer in die Effekte, S3), kamera, waffen,
 //          kartenPunkt(clientX, clientY) → { x, y } in Sim-Koordinaten oder null (Klick in den Himmel),
 //          klickPuls(x, y) (kurzer Ring an einem Kartenpunkt) }
+// S4: Zerstörung = große Explosion (flakgrafik.explosion) und danach eine Kette kleinerer Explosionen längs des Rumpfs.
 // REGEL: Nur lesen. Die Grafik ändert die Welt nie (Koop: Mitspieler zeichnen später einen empfangenen Zustand).
 
 import * as THREE from 'three';
@@ -27,12 +28,43 @@ export function erstelleGrafik(leinwand, { folgeId }) {
   const faecher = erstelleFaecherGrafik(scene, { schiffId: folgeId });
   const waffen = erstelleFlakGrafik(scene, camera); // S3: Schwarmfront-Optik (gekürzte Kopie)
 
+  // S4: Explosionskette beim Untergang. Nur Grafik: eigener fester Zufall, Zeit läuft mit dem Bild (nicht mit der Sim).
+  let kette = [], kz = 99173;
+  const rnd = () => { kz = (kz * 1103515245 + 12345) >>> 0; return kz / 4294967296; };
+  const EP = new THREE.Vector3();
+  function untergang(z) {
+    const L = 320; // Rumpflänge des Kreuzers
+    const fx = Math.sin(z.kurs), fy = Math.cos(z.kurs);
+    kette.push({ t: 0, x: z.x, y: z.y, g: 7, gross: true });
+    for (let i = 0; i < 9; i++) {
+      const l = (rnd() - 0.5) * L * 0.9;
+      kette.push({ t: 0.25 + i * 0.28 + rnd() * 0.2, x: z.x + fx * l, y: z.y + fy * l, g: 1.5 + rnd() * 2, gross: i % 3 === 2 });
+    }
+    kette.push({ t: 3.2, x: z.x, y: z.y, g: 9, gross: true });
+  }
+  function nachSchritt(welt) {
+    waffen.nachSchritt(welt);
+    schiffe.nachSchritt(welt);
+    for (const z of welt.ereignisse?.zerstoert ?? []) untergang(z);
+  }
+  function fuehreKette(dt) {
+    if (!kette.length) return;
+    for (const k of kette) k.t -= dt;
+    for (const k of kette) {
+      if (k.t > 0) continue;
+      EP.set(k.x, 14, -k.y);
+      if (k.gross) waffen.explosion(EP, k.g); else waffen.puff(EP, k.g * 2.5);
+    }
+    kette = kette.filter((k) => k.t > 0);
+  }
+
   function zeichne(welt, alpha, dt) {
     const ziel = welt.schiffe.find((s) => s.id === folgeId);
     if (ziel) kamera.aktualisiere(lageSchiff(ziel, alpha), dt);
     schiffe.aktualisiere(welt, alpha, dt);
     routen.aktualisiere(welt, alpha, dt, kamera.abstand);
     faecher.aktualisiere(welt, alpha);
+    fuehreKette(dt);
     waffen.aktualisiere(welt, alpha, dt);
     karte.aktualisiere(camera.position.x, camera.position.z);
     sterne.folge(camera.position);
@@ -50,5 +82,5 @@ export function erstelleGrafik(leinwand, { folgeId }) {
     return { x: treffer.x, y: -treffer.z };
   }
 
-  return { zeichne, nachSchritt: waffen.nachSchritt, kamera, kartenPunkt, klickPuls: routen.klickPuls, waffen };
+  return { zeichne, nachSchritt, kamera, kartenPunkt, klickPuls: routen.klickPuls, waffen };
 }

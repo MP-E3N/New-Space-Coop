@@ -1,5 +1,8 @@
 // ZWECK: Zeichnet alle Schiffe der Sim als Platzhalter-Modelle, mit Triebwerksglühen, Positionslichtern und Kielspur.
-// LIEFERT: erstelleSchiffGrafik(scene) → { aktualisiere(welt, alpha, dt) }
+// LIEFERT: erstelleSchiffGrafik(scene) → { aktualisiere(welt, alpha, dt), nachSchritt(welt) }
+// S4: Schildblase (bläuliche Hülle um das Schiff) leuchtet bei jedem Treffer auf, den der Schild abfängt — umso kräftiger,
+//     je voller der Schild noch ist. Zerstörte Schiffe werden zum dunklen Wrack (kein Triebwerk, keine Lichter, keine Spur).
+//     Neue Runde (welt.runde) → alle Modelle und Spuren neu.
 // REGEL: liest den Sim-Zustand nur. Modelle entstehen beim ersten Sehen einer Schiffs-id und verschwinden, wenn die id fehlt.
 // PLATZHALTER: länglicher Rumpf mit spitzem Bug, Aufbau achtern, drei Triebwerke am Heck. Bewusst schlicht und eigen
 //        (keine Anlehnung an fremde Schiffe). Rot = linke Seite, Grün = rechte Seite, damit man die Lage sofort erkennt.
@@ -71,7 +74,24 @@ function baueModell(typ) {
   gruppe.add(links, rechts);
 
   gruppe.rotation.order = 'YXZ';
-  return { gruppe, gluehen, glut: 0 };
+  // S4: Schildblase — WARUM eine einfache Hülle: man soll sehen, DASS der Schild fängt, ohne das Schiff zu verdecken
+  const blase = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14), new THREE.MeshBasicMaterial({
+    color: 0x6ab8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  blase.scale.set(B * 1.25, H * 2.2, L * 0.62);
+  blase.visible = false;
+  gruppe.add(blase);
+
+  return { gruppe, gluehen, lichter: [links, rechts], blase, glut: 0, blitz: 0, wrack: false };
+}
+
+function machWrack(m) {
+  m.wrack = true;
+  m.gruppe.traverse((o) => {
+    if (o.isMesh && o.material.isMeshStandardMaterial) { o.material.color.multiplyScalar(0.28); o.material.emissive?.setRGB(0, 0, 0); }
+  });
+  for (const g of [...m.gluehen, ...m.lichter]) g.visible = false;
+  m.blase.visible = false;
 }
 
 function baueSpur() {
@@ -111,8 +131,24 @@ function fuehreSpur(sp, x, y, z) {
 
 export function erstelleSchiffGrafik(scene) {
   const eintraege = new Map(); // id → { modell, spur }
+  let runde = null;
+
+  /** Nach jedem Sim-Schritt: Schildtreffer lassen die Blase aufblitzen. */
+  function nachSchritt(welt) {
+    for (const t of welt.ereignisse?.treffer ?? []) {
+      if (!(t.schild > 0)) continue;
+      const e = eintraege.get(t.ziel);
+      const s = welt.schiffe.find((x) => x.id === t.ziel);
+      if (e && s) e.modell.blitz = Math.min(1.4, e.modell.blitz + 0.5 + 0.6 * (s.schild / (s.schildMax || 1)));
+    }
+  }
 
   function aktualisiere(welt, alpha, dt) {
+    if (welt.runde !== runde) { // S4: Neustart → alles neu (Spuren, Wracks)
+      runde = welt.runde;
+      for (const [, e] of eintraege) scene.remove(e.modell.gruppe, e.spur.linie);
+      eintraege.clear();
+    }
     const gesehen = new Set();
     for (const s of welt.schiffe) {
       gesehen.add(s.id);
@@ -130,6 +166,16 @@ export function erstelleSchiffGrafik(scene) {
       g.rotation.y = drehungY(lage.kurs);
       // Krängung in der Kurve (nur Optik): Rechtskurve → rechte Seite tiefer
       g.rotation.z = Math.max(-0.14, Math.min(0.14, -s.drehrate * 1.6));
+
+      if (s.zerstoert) { // S4: Wrack treibt aus, leicht geneigt; keine Spur mehr
+        if (!e.modell.wrack) machWrack(e.modell);
+        g.rotation.z = 0.22; g.rotation.x = 0.06;
+        continue;
+      }
+      const m = e.modell;
+      m.blitz = Math.max(0, m.blitz - dt * 1.8);
+      m.blase.visible = m.blitz > 0.01;
+      m.blase.material.opacity = 0.32 * m.blitz;
 
       // Triebwerksglühen: folgt der Schubstufe, stärker beim Beschleunigen
       const vMax = t.tempo[t.tempo.length - 1];
@@ -154,5 +200,5 @@ export function erstelleSchiffGrafik(scene) {
     }
   }
 
-  return { aktualisiere };
+  return { aktualisiere, nachSchritt };
 }

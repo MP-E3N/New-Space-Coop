@@ -6,7 +6,8 @@
 
 import './oberflaeche/stil.css';
 import './grafik/rauschen.css';
-import { erstelleWelt, befehl, schritt, schiffMitId } from './sim/welt.js';
+import { erstelleWelt, befehl, schritt, schiffMitId, neustart } from './sim/welt.js';
+import { SCHWIERIGKEIT } from './sim/ki.js';
 import { DT } from './sim/konstanten.js';
 import { erstelleGrafik } from './grafik/grafik.js';
 import { erstelleRauschen } from './grafik/rauschen.js';
@@ -16,13 +17,21 @@ import { erstelleEingabe } from './oberflaeche/eingabe.js';
 
 const SPIELER = 1; // id des eigenen Schiffs
 
-const welt = erstelleWelt({ seed: 1 });
+// S4: Duell gegen einen KI-Gegner. Schwierigkeit kommt vom KI-Knopf (im Browser gemerkt).
+let welt = null;
 const sende = (b) => befehl(welt, { schiff: SPIELER, ...b });
 
 const grafik = erstelleGrafik(document.getElementById('leinwand'), { folgeId: SPIELER });
 const rauschen = erstelleRauschen();
-const hud = erstelleHud({ sende });
-const knoepfe = erstelleKnoepfe({ rauschen });
+const hud = erstelleHud({ sende, neustart: (k) => starteNeu(k) });
+const knoepfe = erstelleKnoepfe({ rauschen, neustart: () => starteNeu() });
+welt = erstelleWelt({ seed: 1, gegner: 'ki', schwierigkeit: knoepfe.schwierigkeit });
+/** Neues Gefecht in DERSELBEN Welt (Eingabe und Grafik halten sie fest). Anderer Seed je Runde → andere Streuung. */
+function starteNeu(schwierigkeit = knoepfe.schwierigkeit) {
+  knoepfe.setzeSchwierigkeit(schwierigkeit);
+  neustart(welt, { seed: welt.runde + 1, gegner: 'ki', schwierigkeit });
+  knoepfe.meldung('NEUES GEFECHT · KI ' + SCHWIERIGKEIT[schwierigkeit].name);
+}
 erstelleEingabe({
   welt, schiffId: SPIELER, sende,
   leinwand: document.getElementById('leinwand'), kartenPunkt: grafik.kartenPunkt, klickPuls: grafik.klickPuls,
@@ -30,6 +39,7 @@ erstelleEingabe({
     pause: knoepfe.schaltePause,
     rauschen: knoepfe.schalteRauschen,
     hilfe: hud.schalteHilfe,
+    neustart: () => starteNeu(),
     kamera: () => knoepfe.meldung('KAMERA: ' + ({ verfolger: 'VERFOLGER', weit: 'ÜBERSICHT', frei: 'FREI — ZIEHEN DREHT, RAD ZOOMT' })[grafik.kamera.umschalten()] + ' (C)'),
   },
 });

@@ -54,3 +54,28 @@ body.zieht #leinwand { cursor: grabbing; }
 #bruecke .zieltext { font-size: 11px; }
 #bruecke .zieltext .treffer { color: #ffd27a; }
 #bruecke .zieltext .leer { color: var(--bern-matt); }
+/* S4: Schild und Hülle, Gefechtsende */
+#bruecke .rumpf { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: 0.06em; }
+#bruecke .sb { display: inline-block; flex: 1; height: 6px; border: 1px solid var(--linie); position: relative; vertical-align: middle; min-width: 40px; }
+#bruecke .sb.kurz { flex: none; width: 70px; height: 5px; margin-right: 4px; }
+#bruecke .sb i { position: absolute; left: 0; top: 0; bottom: 0; }
+#bruecke .sb i.schild { background: #6ab8ff; box-shadow: 0 0 4px #6ab8ff; }
+#bruecke .sb i.huelle { background: var(--bern); }
+#bruecke .sb i.huelle.kritisch { background: #ff5a3a; box-shadow: 0 0 5px #ff5a3a; }
+#bruecke .rumpf small { color: #c9a86a; white-space: nowrap; }
+#bruecke .rumpf small.kritisch { color: #ff7a5a; }
+#bruecke .rumpf .verloren { font-style: normal; color: #ff5a3a; letter-spacing: 0.2em; }
+#bruecke .zieltext .kilage { font-style: normal; color: #ff9a6a; }
+#gefechtsende { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); min-width: 420px; text-align: center; background: var(--grund);
+  border: 1px solid #8a3a2a; padding: 18px 26px 16px; display: none; }
+#gefechtsende.an { display: block; }
+#gefechtsende .titel { font-size: 40px; letter-spacing: 0.35em; color: #ff6a4a; text-shadow: 0 0 14px rgba(255, 90, 58, 0.6); }
+#gefechtsende.sieg { border-color: #8a6a34; }
+#gefechtsende.sieg .titel { color: var(--bern-hell); text-shadow: 0 0 14px rgba(242, 192, 112, 0.6); }
+#gefechtsende .unter { font-size: 12px; color: #c9a060; margin: 6px 0 14px; letter-spacing: 0.06em; }
+#gefechtsende .knoepfe { display: flex; gap: 6px; }
+#gefechtsende button { flex: 1; font: 11px Consolas, monospace; letter-spacing: 0.06em; padding: 6px 0; color: #c9a46a; background: rgba(0, 0, 0, 0.4);
+  border: 1px solid #3a4144; cursor: pointer; }
+#gefechtsende button:hover { color: #ffc870; border-color: #8a6a34; }
+#gefechtsende button.an { color: #0a0c0d; background: var(--bern); border-color: #ffc870; }
+#gefechtsende .tipp { font-size: 10px; color: var(--bern-matt); margin-top: 8px; }

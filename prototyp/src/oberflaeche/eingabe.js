@@ -1,6 +1,6 @@
 // ZWECK: Tastatur und Maus → Befehle an die Sim, dazu die Seiten-Tasten (Pause, Rauschen, Kamera, Hilfe).
 // LIEFERT: erstelleEingabe({ welt, schiffId, sende, leinwand, kartenPunkt, klickPuls, tasten })
-//          tasten = { pause, rauschen, kamera, hilfe } (Funktionen) · kartenPunkt/klickPuls kommen aus der Grafik
+//          tasten = { pause, rauschen, kamera, hilfe, neustart } (Funktionen) · kartenPunkt/klickPuls kommen aus der Grafik
 // MAUS (S2): Rechtsklick auf die Karte = neue Route mit einem Wegpunkt, Umschalt+Rechtsklick = Wegpunkt anhängen.
 // WARUM „befohlene“ Stufe statt Ist-Stufe: Drückt man W zweimal schneller als ein Sim-Schritt (33 ms), soll trotzdem
 //        zweimal hochgeschaltet werden. Darum zählt der zuletzt gesendete, noch nicht angewendete Befehl.
@@ -32,6 +32,7 @@ export function erstelleEingabe({ welt, schiffId, sende, leinwand, kartenPunkt, 
     Space: () => sende({ art: 'ruder', stufe: 0 }),
     Escape: routeLoeschen, Delete: routeLoeschen, Backspace: routeLoeschen,
     KeyP: tasten.pause, F9: tasten.rauschen, KeyC: tasten.kamera, KeyH: tasten.hilfe,
+    KeyR: tasten.neustart ?? (() => {}),
   };
 
   addEventListener('keydown', (e) => {

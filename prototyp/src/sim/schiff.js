@@ -13,6 +13,7 @@
 
 import { SCHIFFSTYPEN } from './schiffstypen.js';
 import { erstelleWaffen } from './waffen.js';
+import { erstelleSchaden } from './schaden.js';
 
 const ZWEI_PI = Math.PI * 2;
 const klemme = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -35,9 +36,11 @@ export function erstelleSchiff({ id, typ = 'kreuzer', x = 0, y = 0, kurs = 0, se
     routeGerade: false,          // Ziel liegt im eigenen Wendekreis → erst geradeaus (route.js, mit Schaltabstand)
     routeVonX: x, routeVonY: y,  // Anfang der aktuellen Strecke (voriger Wegpunkt oder Ort beim Setzen der Route)
     tempoGrenze: null,           // m/s, die der Autopilot vor Kurven höchstens zulässt (null = Stufentempo gilt)
+    kursSoll: null,              // S4: Kurs-Autopilot (Befehl 'kurs', z. B. von der KI) — null = aus
     vorX: x, vorY: y, vorKurs: kurs,
     waffen: erstelleWaffen(typ), // S3: Breitseiten + Bug (waffen.js)
-    treffer: 0, schadenErhalten: 0, // S3: erhaltene Treffer (S4: Schilde/Hülle)
+    treffer: 0, schadenErhalten: 0, // S3: erhaltene Treffer
+    ...erstelleSchaden(typ),     // S4: huelle, huelleMax, schild, schildMax, schildUhr, zerstoert (schaden.js)
   };
 }
 

@@ -1,5 +1,8 @@
 // ZWECK: Brückenanzeige unten links (Schub, Fahrt, Kurs, Ruder, Route) und Tastenhilfe oben links.
-// LIEFERT: erstelleHud({ sende }) → { aktualisiere(schiff), schalteHilfe() }
+// LIEFERT: erstelleHud({ sende, neustart }) → { aktualisiere(schiff, welt), schalteHilfe() }
+//          neustart(schwierigkeit) wird von den Knöpfen der Gefechtsende-Tafel aufgerufen (main.js)
+// S4: Zeile RUMPF (Schild blau, Hülle bernstein → rot), Zeile ZIEL mit Schild/Hülle des Gegners und was die KI gerade tut,
+//     Tafel SIEG / NIEDERLAGE mit Gefechtsdauer und Neustart je Schwierigkeit.
 //          sende({ art, stufe? }) wird beim Klick auf eine Stufe / LÖSCHEN aufgerufen (main.js leitet es als Befehl an die Sim).
 // ROUTE (S2): Fährt der Autopilot, ist keine Ruderstufe hervorgehoben; die Ruderlage darunter zeigt das echte Ruder.
 // KURVE (S2b): Nimmt der Autopilot vor einer Kurve Fahrt weg, rückt der grüne Soll-Strich am Fahrtbalken auf das Kurventempo
@@ -10,10 +13,11 @@
 import { SCHUB_STUFEN, RUDER_STUFEN } from '../sim/konstanten.js';
 import { TYP, tempoLaengs } from '../sim/schiff.js';
 import { WAFFEN_DATEN } from '../sim/waffen.js';
+import { SCHWIERIGKEIT } from '../sim/ki.js';
 
 const RUDER_KURZ = { '-2': 'HART L', '-1': 'LINKS', 0: 'MITTE', 1: 'RECHTS', 2: 'HART R' };
 
-export function erstelleHud({ sende }) {
+export function erstelleHud({ sende, neustart = () => {} }) {
   const hilfe = document.createElement('div');
   hilfe.id = 'hilfe';
   hilfe.innerHTML = [
@@ -24,6 +28,7 @@ export function erstelleHud({ sende }) {
     '<b>Rechtsklick</b> Wegpunkt setzen · <b>Umschalt+Rechtsklick</b> anhängen',
     '<b>Esc</b> / <b>Entf</b> Route löschen · Ruder von Hand beendet die Route',
     '<b>C</b> Kamera: Verfolger / Übersicht / Frei',
+    '<b>R</b> Neustart · Schwierigkeit: Knopf <b>KI</b> unten rechts',
     '<b>P</b> Pause · <b>F9</b> Bildrauschen · <b>H</b> Hilfe aus',
   ].join('<br>');
 
@@ -42,9 +47,17 @@ export function erstelleHud({ sende }) {
     <div class="reihe"><span class="etikett"></span><div class="ruderlage"><i class="mitte"></i><i class="ist"></i></div></div>
     <div class="reihe"><span class="etikett">ROUTE</span><div class="routetext"></div>
       <button type="button" class="routeweg" data-art="routeLoeschen" title="Route löschen (Esc / Entf)">✕</button></div>
+    <div class="reihe"><span class="etikett">RUMPF</span><div class="rumpf"></div></div>
     <div class="reihe"><span class="etikett">WAFFEN</span><div class="waffen"></div></div>
     <div class="reihe"><span class="etikett">ZIEL</span><div class="zieltext"></div></div>`;
-  document.body.append(hilfe, el);
+  // S4: Gefechtsende
+  const ende = document.createElement('div');
+  ende.id = 'gefechtsende';
+  ende.innerHTML = '<div class="titel"></div><div class="unter"></div><div class="knoepfe">'
+    + Object.entries(SCHWIERIGKEIT).map(([k, w]) => '<button type="button" data-schw="' + k + '">NEUSTART ' + w.name + '</button>').join('')
+    + '</div><div class="tipp">oder Taste R (gleiche Schwierigkeit)</div>';
+  ende.addEventListener('click', (e) => { const b = e.target.closest('button[data-schw]'); if (b) { b.blur(); neustart(b.dataset.schw); } });
+  document.body.append(hilfe, el, ende);
 
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-art]');
@@ -58,7 +71,7 @@ export function erstelleHud({ sende }) {
     fahrt: q('.fahrt'), kurs: q('.kurs'), drehung: q('.drehung'),
     balkenIst: q('.balken .ist'), balkenSoll: q('.balken .soll'), ruderIst: q('.ruderlage .ist'),
     schub: [...el.querySelectorAll('.schub button')], ruder: [...el.querySelectorAll('.ruder button')],
-    routeText: q('.routetext'), routeWeg: q('.routeweg'), waffen: q('.waffen'), zielText: q('.zieltext'),
+    rumpf: q('.rumpf'), routeText: q('.routetext'), routeWeg: q('.routeweg'), waffen: q('.waffen'), zielText: q('.zieltext'),
   };
   const alt = {};
   const setze = (schluessel, wert, fn) => { if (alt[schluessel] !== wert) { alt[schluessel] = wert; fn(wert); } };
@@ -83,7 +96,19 @@ export function erstelleHud({ sende }) {
     setze('routeText', routeText(s), (w) => { teile.routeText.innerHTML = w; });
     setze('routeWeg', auto, (w) => { teile.routeWeg.style.visibility = w ? 'visible' : 'hidden'; });
     setze('waffen', waffenText(s), (w) => { teile.waffen.innerHTML = w; });
+    setze('rumpf', rumpfText(s), (w) => { teile.rumpf.innerHTML = w; });
     setze('ziel', welt ? zielText(s, welt) : '', (w) => { teile.zielText.innerHTML = w; });
+    const e = welt?.ende;
+    setze('ende', e ? e.sieger + '|' + welt.schwierigkeit + '|' + welt.runde : '', () => {
+      ende.classList.toggle('an', !!e);
+      if (!e) return;
+      ende.classList.toggle('sieg', e.sieger === 'spieler');
+      ende.querySelector('.titel').textContent = e.sieger === 'spieler' ? 'SIEG' : 'NIEDERLAGE';
+      const m = Math.floor(e.zeit / 60), sek = String(Math.floor(e.zeit % 60)).padStart(2, '0');
+      ende.querySelector('.unter').textContent = (e.sieger === 'spieler' ? 'Gegnerschiff zerstört' : 'Dein Kreuzer ist verloren')
+        + ' · Gefecht ' + m + ':' + sek + ' · KI ' + (SCHWIERIGKEIT[welt.schwierigkeit]?.name ?? '');
+      ende.querySelectorAll('button').forEach((b) => b.classList.toggle('an', b.dataset.schw === welt.schwierigkeit));
+    });
   }
 
   return { aktualisiere, schalteHilfe: () => hilfe.classList.toggle('versteckt') };
@@ -100,19 +125,38 @@ function waffenText(s) {
   }).join('');
 }
 
-/** Nächstes fremdes Schiff: Abstand, Peilung relativ zum Bug, erhaltene Treffer. */
+/** Zwei Balken: Schild (blau) und Hülle. Auf 5 % gerundet, damit der Text nicht je Bild wechselt. */
+function balken(s, kurz = false) {
+  const sp = Math.round((s.schild / (s.schildMax || 1)) * 20) * 5, hp = Math.max(0, Math.round((s.huelle / (s.huelleMax || 1)) * 20) * 5);
+  const kritisch = hp <= 30 ? ' kritisch' : '';
+  const k = kurz ? ' kurz' : '';
+  return '<span class="sb' + k + '"><i class="schild" style="width:' + sp + '%"></i></span>'
+    + (kurz ? '' : '<small>SCHILD ' + sp + ' %</small>')
+    + '<span class="sb' + k + '"><i class="huelle' + kritisch + '" style="width:' + hp + '%"></i></span>'
+    + (kurz ? '' : '<small class="' + kritisch + '">HÜLLE ' + hp + ' %</small>');
+}
+
+function rumpfText(s) {
+  return s.zerstoert ? '<em class="verloren">ZERSTÖRT</em>' : balken(s);
+}
+
+const KI_LAGE = { anflug: 'hält auf dich zu', breitseite: 'zeigt die Breitseite', abdrehen: 'dreht ab', ruhe: 'ohne Ziel' };
+
+/** Nächstes heiles fremdes Schiff: Abstand, Peilung relativ zum Bug, Schild/Hülle, Treffer, was die KI gerade tut. */
 function zielText(s, welt) {
   let best = null, d = Infinity;
   for (const z of welt.schiffe) {
-    if (z.seite === s.seite) continue;
+    if (z.seite === s.seite || z.zerstoert) continue;
     const a = Math.hypot(z.x - s.x, z.y - s.y);
     if (a < d) { d = a; best = z; }
   }
   if (!best) return '<span class="leer">kein Ziel</span>';
+  const name = best.ki ? 'GEGNER' : 'ZIELSCHIFF';
+  const lage = best.ki ? ' · <i class="kilage">' + (KI_LAGE[best.ki.lage] ?? '') + '</i>' : '';
   let rel = Math.atan2(best.x - s.x, best.y - s.y) - s.kurs;
   rel = Math.round(((rel * 180 / Math.PI) % 360 + 540) % 360 - 180);
   const seite = Math.abs(rel) < 15 ? 'voraus' : Math.abs(rel) > 165 ? 'achteraus' : rel > 0 ? 'rechts' : 'links';
-  return `<b>ZIELSCHIFF</b> · ${km(Math.round(d / 100) * 100)} · ${seite} (${rel > 0 ? '+' : ''}${rel}°) · <b class="treffer">${best.treffer ?? 0} Treffer</b>`;
+  return `<b>${name}</b> · ${km(Math.round(d / 100) * 100)} · ${seite} (${rel > 0 ? '+' : ''}${rel}°)${lage}<br>${balken(best, true)} <b class="treffer">${best.treffer ?? 0} Treffer</b>`;
 }
 
 const km = (m) => (m / 1000).toFixed(1).replace('.', ',') + ' km';

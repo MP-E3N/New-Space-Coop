@@ -4,7 +4,9 @@
 //          rohrPunkt(schiff, waffe, i) → { x, y } · WAFFEN_DATEN (Typwerte)
 // FEUER: alles automatisch (Nutzer-Entscheidung S3). Eine Waffe feuert, sobald sie geladen ist und ein Gegner (andere
 //        `seite`) mit Vorhalt im Fächer und in Reichweite liegt. Nächster Gegner zuerst.
-// EREIGNISSE: welt.ereignisse = { schuesse, treffer, verpufft } — gilt nur für DIESEN Schritt (die Grafik liest sie nach
+// SCHADEN (S4): Treffer gehen über nimmSchaden (schaden.js): erst Schild, dann Hülle. Ereignis treffer trägt schild/huelle.
+//        Schwierigkeit (nur KI-Schiffe): s.nachladeFaktor (× Nachladezeit) und s.streuFaktor (× Streuung), sonst 1.
+// EREIGNISSE: welt.ereignisse = { schuesse, treffer, verpufft, zerstoert } — gilt nur für DIESEN Schritt (die Grafik liest sie nach
 //        jedem Schritt). WARUM Ereignisse statt Zustand: Mündungsblitz und Einschlag sind Augenblicke, kein Zustand.
 // REGEL: kein Three.js, kein DOM, kein Math.random (Streuung aus welt.zufall). Alles Daten → Koop/Gleichlauf.
 // KOORDINATEN: x = Osten, y = Norden, Kurs 0 = Norden, im Uhrzeigersinn. Richtung einer Waffe relativ zum Bug
@@ -13,6 +15,7 @@
 import { DT } from './konstanten.js';
 import { zufallsZahl } from './zufall.js';
 import { SCHIFFSTYPEN } from './schiffstypen.js';
+import { nimmSchaden } from './schaden.js';
 
 const GRAD = Math.PI / 180;
 
@@ -115,7 +118,7 @@ function feuere(welt, s, w, i) {
   const l = ziel ? feuerLoesung(s, w, ziel, p) : null;
   // Ziel weg oder aus dem Fächer gedreht: das Rohr feuert trotzdem quer heraus (die Salve ist ausgelöst)
   let r = l && imBogen(s, w, l.richtung) ? l.richtung : s.kurs + w.richtung;
-  r += (zufallsZahl(welt.zufall) * 2 - 1) * D.streu;
+  r += (zufallsZahl(welt.zufall) * 2 - 1) * D.streu * (s.streuFaktor ?? 1);
   const leben = (D.reichweite * 1.1) / D.tempo;
   welt.geschosse.push({
     x: p.x, y: p.y, vorX: p.x, vorY: p.y,
@@ -145,7 +148,7 @@ function treffAnteil(z, ax, ay, bx, by) {
 
 /** Ein Sim-Schritt aller Waffen und Geschosse. Ereignisse dieses Schritts landen in welt.ereignisse. */
 export function schrittWaffen(welt) {
-  const E = (welt.ereignisse = { schuesse: [], treffer: [], verpufft: [] });
+  const E = (welt.ereignisse = { schuesse: [], treffer: [], verpufft: [], zerstoert: [] });
   for (const s of welt.schiffe) {
     if (s.zerstoert || !s.waffen) continue;
     s.waffen.forEach((w) => {
@@ -161,7 +164,7 @@ export function schrittWaffen(welt) {
       if (w.nachladen > 0) { w.nachladen = Math.max(0, w.nachladen - DT); return; }
       const ziel = waehleZiel(welt, s, w);
       if (!ziel) return;
-      w.ziel = ziel.id; w.salveRest = D.rohre; w.salveUhr = 0; w.nachladen = D.nachladen;
+      w.ziel = ziel.id; w.salveRest = D.rohre; w.salveUhr = 0; w.nachladen = D.nachladen * (s.nachladeFaktor ?? 1);
       // gleich im selben Schritt das erste Rohr
       feuere(welt, s, w, 0); w.salveRest--; w.salveUhr = D.salveTakt;
     });
@@ -180,8 +183,10 @@ export function schrittWaffen(welt) {
       const x = g.vorX + (g.x - g.vorX) * anteil, y = g.vorY + (g.y - g.vorY) * anteil;
       getroffen.treffer = (getroffen.treffer ?? 0) + 1;
       getroffen.schadenErhalten = (getroffen.schadenErhalten ?? 0) + g.schaden;
+      const ab = getroffen.huelle !== undefined ? nimmSchaden(welt, getroffen, g.schaden, x, y) : { schild: 0, huelle: g.schaden };
       const v = Math.hypot(g.vx, g.vy) || 1;
-      E.treffer.push({ x, y, rx: g.vx / v, ry: g.vy / v, schwer: g.schwer, ziel: getroffen.id, von: g.von, schaden: g.schaden });
+      E.treffer.push({ x, y, rx: g.vx / v, ry: g.vy / v, schwer: g.schwer, ziel: getroffen.id, von: g.von, schaden: g.schaden,
+        schild: ab.schild, huelle: ab.huelle });
       continue;
     }
     if (g.rest <= 0) { E.verpufft.push({ x: g.x, y: g.y, schwer: g.schwer }); continue; }

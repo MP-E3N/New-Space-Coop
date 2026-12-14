@@ -3,7 +3,7 @@
 Ein 3D-Raumkampfspiel, in dem **mehrere Spieler gemeinsam eine Flotte bilden**. Jeder Spieler ist Kapitän
 **genau eines großen, trägen Kriegsschiffs**. Zusammen kämpfen sie auf einer Schlachtkarte gegen eine KI-Flotte.
 
-**Stand (2026-12-14):** Im Browser-Prototyp sind **S1 – Schiff fahren** und **S2 – Wegpunkte** abgenommen. **S3 – Waffen** sind abgenommen. Als Nächstes kommt S4 (KI-Gegner).
+**Stand (2026-12-14):** Im Browser-Prototyp sind **S1 – Schiff fahren**, **S2 – Wegpunkte** und **S3 – Waffen** abgenommen. **S4 – KI-Gegner** ist abgenommen (2026-12-14).
 Unreal ist noch nicht installiert.
 
 **Zuerst ein Browser-Prototyp (Entscheidung 2026-12-13):** Bevor Unreal installiert wird, entsteht in `prototyp/`
@@ -20,14 +20,14 @@ Wenn der Prototyp Spaß macht, wird das Spiel in Unreal richtig gebaut (Meilenst
 | S1 | Schiff fahren: Schubstufen, Ruder, Trägheit, Kamera | abgenommen 2026-12-13 |
 | S2 | Wegpunkte per Rechtsklick, Autopilot fährt die Route mit Trägheit ab | abgenommen 2026-12-14 |
 | S3 | Breitseiten + Bugwaffe mit Schwarmfront-Optik, Feuer automatisch, Zielschiff | abgenommen 2026-12-14 |
-| S4 | Ein KI-Gegner, Schaden, Neustart | offen |
+| S4 | KI-Gegner (Schwierigkeit wählbar), Schild + Hülle, Zerstörung, Neustart | abgenommen 2026-12-14 |
 
 ### Starten
 In PowerShell im Ordner `Flottenbund\prototyp`: `npm run dev` startet die Seite auf **http://localhost:5182**.
-Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Wächter für die Trennung Sim/Grafik).
+Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen, Gefecht, Wächter für die Trennung Sim/Grafik; 49 Tests).
 (Für Claude: Vorschau-Eintrag `flottenbund` in `Projekte\.claude\launch.json`.)
 
-### Steuerung (S1–S3)
+### Steuerung (S1–S4)
 | Taste | Wirkung |
 |---|---|
 | **W / S** (oder ↑ / ↓) | Schubstufe hoch / runter: STOPP · LANGSAM · HALB · VOLL |
@@ -39,6 +39,8 @@ Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Wächt
 | **Mausrad** | Zoom (150 m bis 14 km), schaltet auf freie Kamera |
 | **Linke Maus ziehen** | Kamera drehen und neigen (freie Kamera) |
 | **C** | Kamera: Verfolger · Übersicht · Frei (wie in Schwarmfront) |
+| **R** (oder ↻ NEUSTART unten rechts) | neues Gefecht (S4) |
+| Knopf **KI: …** unten rechts | Schwierigkeit LEICHT · NORMAL · SCHWER, gilt ab dem nächsten Neustart (S4) |
 | **P** | Pause · **F9** Bildrauschen an/aus · **H** Tastenhilfe aus/an |
 Die Stufen lassen sich auch in der Brückenanzeige unten links anklicken. Unten rechts: ⚙ REGLER (Rauschen-Stärke 0–200 %), Rauschen, Pause.
 
@@ -84,15 +86,38 @@ Deine Aufgabe ist das Manövrieren: das Schiff so drehen, dass der Gegner in ein
 | BUG | 24° nach vorn | 6,5 km | 20 s | 1 schweres Geschoss, 1100 m/s, 45 Schaden |
 - **Auf der Karte:** je Waffe ein bernsteinfarbener Fächer bis zur Reichweite. Kräftig = geladen, blass mit Ladebogen am Rand = lädt nach.
 - **Brücke:** Zeile WAFFEN (je Waffe Ladebalken und BEREIT / FEUER / LÄDT n s) und Zeile ZIEL (Abstand, Peilung, Treffer am Zielschiff).
-- **Zielschiff:** steht 4 km rechts voraus (rostrot), schießt nicht zurück und geht nicht kaputt. Das kommt mit S4.
+- **Zielschiff (nur S3):** stand 4 km rechts voraus und schoss nicht zurück. Seit S4 ist dort der KI-Gegner (das Zielschiff gibt es nur noch in den Tests).
 - **Vorhalt:** Die Geschosse erben das Schiffstempo, gezielt wird mit der relativen Geschwindigkeit. Auch bei voller Fahrt trifft man ein stehendes Ziel.
 - **Optik:** Leuchtspur, Mündungsblitz mit Flammenzunge, Einschlag mit Glutkern, Funken und Glutballen. Am Ende der Reichweite zerlegt sich ein Geschoss in einen kleinen Puff.
 - Werte stehen in `WAFFEN_DATEN` in `prototyp/src/sim/waffen.js`.
 
+### KI-Gegner und Schaden (S4)
+Deine Entscheidungen: **ein Schild ums ganze Schiff, der nachlädt**, **Duell etwa 3–4 Minuten**, **Schwierigkeit wählbar**.
+- **Gegner:** derselbe Kreuzer mit derselben Physik und denselben Waffen (rostrot). Er startet gut 9 km entfernt rechts voraus und hält auf dich zu.
+- **Schaden:** Schild 100, Hülle 480. Treffer gehen erst auf den Schild, dann auf die Hülle. Der Schild lädt erst nach 15 s ohne Treffer wieder, mit 3 Punkten je Sekunde (leer → voll in 33 s).
+  Hält der Schild einen Treffer ab, leuchtet eine bläuliche Blase um das Schiff auf.
+- **Zerstörung:** Bei Hülle 0 gibt es eine große Explosion und danach eine Kette kleinerer Explosionen längs des Rumpfs (Schwarmfront-Optik). Das Wrack treibt dunkel aus. In der Mitte erscheint **SIEG** oder **NIEDERLAGE** mit der Gefechtsdauer und Neustart-Knöpfen je Schwierigkeit.
+- **KI:** Sie gibt Befehle wie ein Spieler (neuer Befehl `kurs` = Kurs halten, dazu `schub`). Weiter als 5,2 km: direkt auf dich zu, VOLL (die Bugwaffe kommt zum Zug).
+  Zwischen 1,5 und 5,2 km: Kurs quer zu dir, sodass du in einer Breitseite liegst, und auf etwa 3,3 km Abstand einpendeln. Näher als 1,5 km: abdrehen.
+  Sie wechselt die Seite nur, wenn du vor ihrem Bug oder hinter ihrem Heck durchgezogen bist. Grund: Ein halber Kreis dauert etwa 40 s, länger als das Nachladen (12 s).
+  In der Brücke steht in der Zeile ZIEL, was sie gerade tut („hält auf dich zu“, „zeigt die Breitseite“, „dreht ab“).
+- **Schwierigkeit** (nur der Gegner, dein Schiff bleibt gleich):
+
+| | Reaktion | Nachladen | Streuung | Hülle | Vorhalt beim Kurs |
+|---|---|---|---|---|---|
+| LEICHT | alle 2,5 s | × 1,35 | × 2,5 | × 0,8 | nein |
+| NORMAL | jede Sekunde | gleich wie du | gleich | gleich | nein |
+| SCHWER | alle 0,5 s | × 0,85 | × 0,8 | × 1,15 | 4 s (zielt mit dem Kurs dorthin, wo du gleich bist) |
+
+- **Gemessen (Sim ohne Browser):** Wer stehen bleibt, verliert gegen NORMAL nach etwa 3 Minuten, gegen SCHWER nach knapp 3, gegen LEICHT nach knapp 4. Wer nur im Kreis fährt, verliert nach etwa 4,5 Minuten (NORMAL).
+  Gewinnen muss man also durch Manövrieren: den Gegner in einen geladenen Fächer drehen, ohne selbst lange in seinem zu liegen.
+- Werte stehen in `schiffstypen.js` (Schild/Hülle), `KI` und `SCHWIERIGKEIT` in `prototyp/src/sim/ki.js`.
+
 ### Aufbau
 - `src/sim/`: reine Spiellogik im festen Takt (30 Hz), ohne Three.js, DOM, `Math.random` und Uhrzeit.
-  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `waffen.js` (S3: Waffen, Zielwahl mit Vorhalt, Salven, Geschosse, Treffer; Ereignisse `welt.ereignisse` gelten nur einen Schritt), `schiffstypen.js` (Fahrwerte), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
-  Befehle: `schub`, `ruder`, `route` (Punkte, anhängen ja/nein), `routeLoeschen`. Die Route ist Teil des Schiffszustands (also auch Koop-tauglich).
+  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `waffen.js` (S3: Waffen, Zielwahl mit Vorhalt, Salven, Geschosse, Treffer; Ereignisse `welt.ereignisse` gelten nur einen Schritt), `schaden.js` (S4: Schild, Hülle, Zerstörung, `welt.ende`), `ki.js` (S4: KI-Gegner und Schwierigkeit), `schiffstypen.js` (Fahrwerte, Schild, Hülle), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
+  Befehle: `schub`, `ruder`, `route` (Punkte, anhängen ja/nein), `routeLoeschen`, `kurs` (S4: Kurs halten). Zerstörte Schiffe nehmen keine Befehle an.
+  `neustart(welt, …)` setzt dieselbe Welt zurück (`welt.runde` + 1), weil Grafik und Eingabe sie festhalten. Die Route ist Teil des Schiffszustands (also auch Koop-tauglich).
   Der Autopilot stellt `ruderSoll` und `tempoGrenze` (Kurventempo); `schiff.js` fährt dann höchstens min(Schubstufe, tempoGrenze).
   **Alles, was die Welt ändert, läuft über `befehl(welt, …)`.** Für Koop schickt ein Mitspieler später genau diese Befehle an den Gastgeber.
 - `src/grafik/`: liest die Sim nur und zeichnet. Zwischen zwei Sim-Schritten wird weich übergeblendet (`lage.js`).
@@ -100,13 +125,15 @@ Deine Aufgabe ist das Manövrieren: das Schiff so drehen, dass der Gegner in ein
   Positionslichter rot = links / grün = rechts, Kielspur), `routengrafik.js` (Route, Wegpunkte, Lot, Klick-Puls),
   `kamera.js` (Hülle: Schiffslage + Maus + Nebel) um `schwarmkamera.js` (S2c, aus Schwarmfront kopiert, nur Zoomgrenzen angepasst).
   `faechergrafik.js` (S3: Schussfächer + Ladebogen), `waffen/shader.js` + `waffen/flakgrafik.js` (S3: Schwarmfront-Optik, siehe unten).
+  S4: `schiffgrafik.js` mit Schildblase und Wrack, `grafik.js` mit Explosionskette beim Untergang.
   `grafik.js` liefert außerdem `nachSchritt(welt)` (nach JEDEM Sim-Schritt aufrufen, übernimmt Schüsse/Treffer in die Effekte) und `kartenPunkt(x, y)`: Bildschirmpunkt → Kartenpunkt für den Rechtsklick.
-- `src/oberflaeche/`: Brückenanzeige mit Routenzeile (`hud.js`), Tasten + Rechtsklick (`eingabe.js`), Knopfleiste + Meldungen (`knoepfe.js`), `stil.css`.
+- `src/oberflaeche/`: Brückenanzeige mit Routenzeile, Zeile RUMPF und Tafel SIEG/NIEDERLAGE (`hud.js`), Tasten + Rechtsklick (`eingabe.js`), Knopfleiste mit Neustart und KI-Schwierigkeit + Meldungen (`knoepfe.js`), `stil.css`.
 - `src/main.js`: Hauptschleife (feste Sim-Schritte, Grafik so oft wie möglich).
 - `tests/`: `fahren.mjs` (Anfahren, Bremsweg, Wendekreis, Ruderträgheit, Gleichlauf), `route.mjs` (Wegpunkt erreicht, 4-Punkte-Route,
   Kurven schneiden, kein Pendeln, Punkt hinter/neben dem Schiff, Anhängen, Hand am Ruder, Kartenrand, Gleichlauf; S2b: angehängte
   Punkte nicht überspringen, Bremsen vor der Kehre, wieder Gas danach, nie über der Schubstufe, kein Kreisen),
   `waffen.mjs` (S3: Fächer je Seite, Reichweite, Nachladen, Salve, Treffer, Vorhalt, Verpuffen, Gleichlauf),
+  `gefecht.mjs` (S4: Schild vor Hülle, Schild-Nachladen, Zerstörung und Ende, Wrack, Kurs-Befehl, KI-Abstand, Duelldauer, Schwierigkeit, Neustart, Gleichlauf),
   `reinheit.mjs` (Wächter: `src/sim/` bleibt sauber).
 - **Aus Schwarmfront kopiert** (Herkunft steht jeweils im Dateikopf): `src/grafik/rauschen.js` (unverändert) und `src/grafik/rauschen.css`
   (`#rauschen`-Teil unverändert, Knöpfe/Regler im gleichen Aussehen). `src/grafik/schwarmkamera.js` (nur Zoomgrenzen angepasst).

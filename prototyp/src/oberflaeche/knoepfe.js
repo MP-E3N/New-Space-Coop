@@ -1,14 +1,19 @@
 // ZWECK: Knopfleiste unten rechts (Pause, Bildrauschen, Regler) und kurze Meldungen in der Bildmitte.
-// LIEFERT: erstelleKnoepfe({ rauschen }) → { meldung(text), schaltePause(), schalteRauschen(), get pausiert }
+// LIEFERT: erstelleKnoepfe({ rauschen, neustart }) → { meldung(text), schaltePause(), schalteRauschen(), get pausiert,
+//          get schwierigkeit }
+// S4: Knopf ↻ NEUSTART (Taste R) und Knopf KI: LEICHT / NORMAL / SCHWER (reihum, im Browser gemerkt; gilt ab dem nächsten
+//     Neustart — WARUM nicht sofort: ein Klick soll kein laufendes Gefecht abbrechen).
 // HERKUNFT: Rauschen-Knopf und Stärke-Regler nach Schwarmfront src/gefecht/gefecht.js (R33b/R33c) nachgebaut:
 //           gleiche Beschriftung, Taste F9, Stärke 0–200 % in 5er-Schritten, beides im Browser gemerkt.
 // REGEL: reine Bedienung — ändert die Sim nicht (Pause hält nur die Hauptschleife an, siehe main.js).
 
-const SCHLUESSEL = { rauschen: 'flottenbund.rauschen', staerke: 'flottenbund.rauschenStaerke' };
+import { SCHWIERIGKEIT } from '../sim/ki.js';
+
+const SCHLUESSEL = { rauschen: 'flottenbund.rauschen', staerke: 'flottenbund.rauschenStaerke', ki: 'flottenbund.ki' };
 const merke = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* ohne Speicher */ } };
 const lies = (k, std) => { try { return localStorage.getItem(k) ?? std; } catch { return std; } };
 
-export function erstelleKnoepfe({ rauschen }) {
+export function erstelleKnoepfe({ rauschen, neustart = () => {} }) {
   const meldungEl = document.createElement('div');
   meldungEl.id = 'meldung';
   let meldungUhr = 0;
@@ -27,10 +32,25 @@ export function erstelleKnoepfe({ rauschen }) {
     leiste.append(b);
     return b;
   };
+  const neuKnopf = knopf('neustart-knopf', 'Gefecht neu beginnen (Taste R)');
+  const kiKnopf = knopf('ki-knopf', 'Schwierigkeit des KI-Gegners (gilt ab dem nächsten Neustart)');
   const reglerKnopf = knopf('regler-knopf', 'Stärke des Bildrauschens einstellen');
   const rauschenKnopf = knopf('rauschen-knopf', 'Retro-Bildrauschen an/aus (Taste F9)');
   const pauseKnopf = knopf('pause-knopf', 'Simulation anhalten (Taste P)');
   reglerKnopf.textContent = '⚙ REGLER';
+
+  // S4: Neustart und Schwierigkeit
+  neuKnopf.textContent = '↻ NEUSTART (R)';
+  neuKnopf.addEventListener('click', () => neustart());
+  const stufen = Object.keys(SCHWIERIGKEIT);
+  let schwierigkeit = stufen.includes(lies(SCHLUESSEL.ki, 'normal')) ? lies(SCHLUESSEL.ki, 'normal') : 'normal';
+  const zeigeKi = () => { kiKnopf.textContent = 'KI: ' + SCHWIERIGKEIT[schwierigkeit].name; };
+  function setzeSchwierigkeit(k, melden = true) {
+    schwierigkeit = k; merke(SCHLUESSEL.ki, k); zeigeKi();
+    if (melden) meldung('KI ' + SCHWIERIGKEIT[k].name + ' — gilt ab Neustart (R)');
+  }
+  kiKnopf.addEventListener('click', () => setzeSchwierigkeit(stufen[(stufen.indexOf(schwierigkeit) + 1) % stufen.length]));
+  zeigeKi();
 
   // Pause
   let pausiert = false;
@@ -82,5 +102,7 @@ export function erstelleKnoepfe({ rauschen }) {
     schaltePause: () => setzePause(!pausiert),
     schalteRauschen: () => setzeRauschen(!rauschen.an),
     get pausiert() { return pausiert; },
+    get schwierigkeit() { return schwierigkeit; },
+    setzeSchwierigkeit: (k) => setzeSchwierigkeit(k, false),
   };
 }
