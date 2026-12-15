@@ -3,9 +3,10 @@
 Einstieg für die nächste Sitzung. Ausführlich: `Projekt.md` (Stand, Steuerung, Aufbau), Fahrplan: `PROMPT-Prototyp.md`.
 Repository: https://github.com/MP-E3N/New-Space-Coop
 
-## Hier stehen geblieben (2026-12-14, abends)
-- **Der Fahrplan S1–S4 ist komplett abgenommen und gepusht** (letzter Commit 0f02cb2, 52 Tests grün). Nichts ist offen oder uncommittet.
-- **Nächste Sitzung:** Erst mit dem Nutzer klären, wie es weitergeht. Zur Wahl stehen: mehr KI-Gegner (2–3 Schiffe), eine Koop-Probe im Browser (zwei Spieler, je ein Schiff) oder der Wechsel zu Unreal (M0: Unreal + Visual Studio installieren, etwa 100–150 GB).
+## Hier stehen geblieben (2026-12-15)
+- **S5 Mehrere Gegner ist abgenommen (2026-12-15, „passt“) und gepusht.** 61 Tests grün. Nichts ist offen oder uncommittet.
+- Nutzer-Entscheidungen S5: mehr KI-Gegner · **einzeln kämpfen** · **zweite, kleinere Klasse** (Fregatte).
+- **Nächste Sitzung:** Mit dem Nutzer den nächsten Schritt wählen: Koop-Probe im Browser (zwei Spieler, je ein Schiff) oder Wechsel zu Unreal (M0, etwa 100–150 GB).
 - Browser-Prototyp in `prototyp/` (Three.js + Vite, Port 5182). Er testet das Grundgefühl, bevor in Unreal gebaut wird.
 - Arbeitsweise: **immer nur ein Schritt**, dann Testschritte geben und auf das OK des Nutzers warten.
 
@@ -16,6 +17,7 @@ Repository: https://github.com/MP-E3N/New-Space-Coop
 | S3 | Breitseiten + Bugwaffe, Feuer automatisch, stehendes Zielschiff, Schwarmfront-Optik | **abgenommen** (2026-12-14) |
 | S4 | KI-Gegner, Schild/Hülle, Zerstörung, Neustart, Schwierigkeit | **abgenommen** (2026-12-14), gepusht 726dcb0 |
 | S4b | Nutzer-Anmerkungen: Drehen auf der Stelle, nahe Wegpunkte, kleinere Marken | **abgenommen** (2026-12-14), gepusht 0f02cb2 |
+| S5 | Mehrere Gegner (einzeln), Fregatte mit Rundum-Turm + Lauer-KI, Knopf LAGE, Feindmarken | **abgenommen** (2026-12-15), gepusht |
 
 **S3 kurz:**
 - Feuer: Alles automatisch (Nutzer-Entscheidung).
@@ -35,10 +37,24 @@ Repository: https://github.com/MP-E3N/New-Space-Coop
 
 **S4b kurz:** `drehMin` 4 °/s im Stand (blendet bis 15 m/s aus). Der Autopilot hält an und dreht auf der Stelle, wenn das Ziel nicht einmal mit 20 m/s in den Wendekreis passt (`routeDrehen`). Ein frisch gesetzter Punkt unter 200 m wird erst nach dem Hindrehen abgehakt (`routeFrisch`). Wegpunkt-Marken ∝ √Abstand, höchstens ×2,2. 52 Tests.
 
+**S5 kurz (2026-12-15):**
+- Sim: Klasse `fregatte` (`schiffstypen.js`), Waffe `turm` (360°, 3,2 km, 7 s, 2 × 5), `LAGEN` + `erstelleWelt({ lage })` in `welt.js` (Ids 2, 3, 4; Standard `duell` = S4).
+  `KI_KLASSE` in `ki.js`: Die Fregatte **lauert** 2 km schräg hinter dem Heck des Ziels (außerhalb der Breitseiten-Fächer), `erstelleKi(versatz)` versetzt das Denken.
+- Lehren: Querab kreisen war für die Fregatte tödlich (sie fuhr in die Breitseite) → Lauern. Die Schild-Pause der Fregatte muss auch länger als 12 s sein (sonst lädt sie zwischen zwei Breitseiten), deshalb 15 s.
+- Grafik: `feindmarken.js` (rote Rauten, bildschirmfest, blenden nah aus), Explosionskette nach Schiffsgröße. Brücke: Zeile GEGNER listet alle. Knopf LAGE in `knoepfe.js`.
+- Tests: 61 grün (`tests/flotte.mjs` neu).
+
+**Testschritte S5 für den Nutzer:**
+1. `npm run dev`, Knopf **LAGE** unten rechts auf **2 FREGATTEN**, dann **R**. Aus der Übersicht (Mausrad raus) die zwei roten Rauten finden.
+2. Die Fregatten kommen schnell und setzen sich schräg hinter dein Heck („lauert achtern“ in der Zeile GEGNER). Hart drehen und sie in einen Fächer bringen. Ist das machbar, zu leicht oder zu schwer?
+3. Eine Fregatte zerstören: kleinere Explosion, Raute weg, „zerstört“ in der Liste, Gefecht läuft weiter.
+4. **LAGE: KREUZER + 2 FREGATTEN** auf LEICHT versuchen. Ist das schaffbar?
+5. Wie fühlt sich die Fregatte an (Tempo, Turm, Größe)? Braucht sie ein eigenes Aussehen statt des kleineren Kreuzer-Rumpfs?
+
 ## Offen / nächste Schritte
 1. Mit dem Nutzer den nächsten Schritt wählen (siehe oben). Danach wie bisher: einen kleinen Schritt bauen, Testschritte geben, auf die Abnahme warten.
 2. Stellschrauben, falls das Duell nachjustiert werden soll: `huelle`/`schild` und `drehMin` in `schiffstypen.js`, `KI`/`SCHWIERIGKEIT` in `ki.js`, `drehenAb`/`drehenBis` in `ROUTE` (`route.js`).
-3. Rückfragen vorab, falls mehr Gegner kommen: Sollen die KI-Schiffe zusammenarbeiten (Formation, Ziel bündeln) oder einzeln kämpfen? Gleiche Schiffsklasse oder eine zweite, kleinere?
+3. Stellschrauben S5: Fregatte `huelle`/`schild` (`schiffstypen.js`), `turm` (`waffen.js`), `lauer`/`lauerWinkel` (`KI_KLASSE`, `ki.js`).
 
 ## Regeln (vom Nutzer)
 - `src/sim/` ist reine Logik: 30 Hz, kein Three.js/DOM/`Math.random`/Uhrzeit. Der Wächter ist `tests/reinheit.mjs`. Alles läuft über `befehl(welt, …)` (Koop-Vorbereitung).
@@ -47,5 +63,5 @@ Repository: https://github.com/MP-E3N/New-Space-Coop
 - Am Ende jedes Schritts `Projekt.md` aktualisieren.
 
 ## Starten / Prüfen
-- `cd prototyp`, dann `npm install` (einmalig), `npm run dev` (http://localhost:5182) und `npm test` (52 Sim-Tests ohne Browser).
+- `cd prototyp`, dann `npm install` (einmalig), `npm run dev` (http://localhost:5182) und `npm test` (61 Sim-Tests ohne Browser).
 - Hinweis für Claude: Ist der Browser-Pane verdeckt, läuft die Sim mit etwa 1 Bild/s in Zeitlupe. Das ist kein Fehler. Zum Prüfen die Sim per `await import('/src/sim/welt.js')` mit `schritt(__flottenbund.welt)` vorspulen.

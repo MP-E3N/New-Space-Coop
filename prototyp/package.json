@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --port 5182 --strictPort",
     "build": "vite build",
-    "test": "node tests/fahren.mjs && node tests/route.mjs && node tests/waffen.mjs && node tests/gefecht.mjs && node tests/reinheit.mjs"
+    "test": "node tests/fahren.mjs && node tests/route.mjs && node tests/waffen.mjs && node tests/gefecht.mjs && node tests/flotte.mjs && node tests/reinheit.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

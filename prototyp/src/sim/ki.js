@@ -1,5 +1,7 @@
 // ZWECK: Einfache KI für Gegnerschiffe (S4): auf Abstand gehen, Breitseite zudrehen, feuern (das Feuern ist automatisch).
-// LIEFERT: steuereKi(welt, befehl) — einmal je Sim-Schritt, für alle Schiffe mit s.ki · SCHWIERIGKEIT · erstelleKi()
+// LIEFERT: steuereKi(welt, befehl) — einmal je Sim-Schritt, für alle Schiffe mit s.ki · SCHWIERIGKEIT · erstelleKi(versatz)
+//          KI_KLASSE (S5: Abstände je Schiffsklasse)
+// S5: Mehrere Gegner kämpfen EINZELN (Nutzer-Entscheidung): jeder nimmt sein nächstes Ziel, keine Absprache, keine Formation.
 // WIE: Die KI denkt nur alle `denken` Sekunden nach (Reaktionszeit) und gibt dann BEFEHLE wie ein Spieler (kurs, schub).
 //      WARUM Befehle statt direkt am Schiff drehen: dieselbe Physik und dieselben Regeln wie der Spieler, und im Koop
 //      rechnet der Gastgeber die KI mit denselben Befehlen.
@@ -35,8 +37,19 @@ export const KI = Object.freeze({
   wechselAb: 0.5,  // rad (≈ 30°): so weit muss der Gegner auf der anderen Seite liegen, damit sie die Seite wechselt
 });
 
-export function erstelleKi() {
-  return { denkUhr: 0, seite: 0, lage: 'anflug' };
+/** S5: Werte je Schiffsklasse. Die Fregatte LAUERT: Sie sucht sich einen Punkt schräg hinter dem Ziel (`lauer` m weit,
+ *  `lauerWinkel` neben dem Heck) — außerhalb beider Breitseiten-Fächer (50°–130°) — und fährt dort mit. Ihr Rundum-Turm trifft
+ *  von überall. WARUM: Im ersten Versuch kreiste sie querab wie der Kreuzer und fuhr damit genau in dessen Breitseite (ein Spieler,
+ *  der nur dastand, gewann gegen zwei Fregatten auf SCHWER). So muss der Spieler drehen, um sie in den Fächer zu bekommen; dreht
+ *  er hart, wandert der Lauerpunkt schneller, als sie folgen kann — das ist seine Chance. */
+export const KI_KLASSE = Object.freeze({
+  kreuzer: KI,
+  fregatte: Object.freeze({ ...KI, zuNah: 1000, lauer: 2000, lauerWinkel: 0.6, lauerNah: 900 }),
+});
+
+/** versatz (s): S5 — mehrere KI-Schiffe sollen nicht alle im selben Schritt nachdenken (sähe wie Gleichschritt aus). */
+export function erstelleKi(versatz = 0) {
+  return { denkUhr: versatz, seite: 0, viertel: 0, lage: 'anflug' };
 }
 
 function naechsterGegner(welt, s) {
@@ -61,6 +74,7 @@ export function steuereKi(welt, befehl) {
 
     const z = naechsterGegner(welt, s);
     if (!z) { k.lage = 'ruhe'; befehl(welt, { schiff: s.id, art: 'schub', stufe: 1 }); continue; }
+    const KI = KI_KLASSE[s.typ] ?? KI_KLASSE.kreuzer;
     const zx = z.x + z.vx * W.vorhalt, zy = z.y + z.vy * W.vorhalt;
     const d = Math.hypot(zx - s.x, zy - s.y);
     const peil = peilung(s.x, s.y, zx, zy);
@@ -74,6 +88,18 @@ export function steuereKi(welt, befehl) {
       if (!k.seite) k.seite = kurzWinkel(peil - s.kurs) >= 0 ? 1 : -1;
       kurs = peil + Math.PI - k.seite * 0.5; // weg vom Gegner, die zugewandte Seite bleibt eher dran
       schub = 3;
+    } else if (KI.lauer) {
+      // S5: Lauerpunkt hinter dem Ziel, auf der Seite, auf der die Fregatte gerade ist (Wechsel erst mit Abstand, kein Flattern)
+      k.lage = 'lauern';
+      const vomZiel = kurzWinkel(peilung(z.x, z.y, s.x, s.y) - z.kurs);
+      if (!k.viertel || k.viertel * vomZiel < -KI.wechselAb) k.viertel = vomZiel >= 0 ? 1 : -1;
+      const r = z.kurs + k.viertel * (Math.PI - KI.lauerWinkel);
+      const px = zx + Math.sin(r) * KI.lauer, py = zy + Math.cos(r) * KI.lauer;
+      const dp = Math.hypot(px - s.x, py - s.y), zumPunkt = peilung(s.x, s.y, px, py);
+      // weit weg: direkt hin · nah: mit dem Ziel mitfahren und nur noch nachkorrigieren
+      kurs = z.kurs + kurzWinkel(zumPunkt - z.kurs) * klemme(dp / KI.lauerNah, 0, 1);
+      const voraus = Math.cos(kurzWinkel(zumPunkt - s.kurs)) > 0;
+      schub = dp > 300 && voraus ? 3 : Math.hypot(z.vx, z.vy) > 60 ? 2 : 1;
     } else {
       k.lage = 'breitseite';
       // +1 = Gegner an Steuerbord (rechts), −1 = an Backbord. Erst die Seite, die weniger Drehen kostet.

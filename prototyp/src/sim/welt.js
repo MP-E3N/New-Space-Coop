@@ -1,7 +1,8 @@
 // ZWECK: Der ganze Spielzustand als Daten und der feste Simulationsschritt.
-// LIEFERT: erstelleWelt({ seed, gegner, schwierigkeit }) → welt · befehl(welt, b) · schritt(welt) · schiffMitId(welt, id)
-//          kopiereWelt(welt) · neustart(welt, { seed, gegner, schwierigkeit }) (S4: setzt dieselbe Welt zurück, welt.runde + 1)
+// LIEFERT: erstelleWelt({ seed, gegner, schwierigkeit, lage }) → welt · befehl(welt, b) · schritt(welt) · schiffMitId(welt, id)
+//          kopiereWelt(welt) · neustart(welt, { seed, gegner, schwierigkeit, lage }) (S4: setzt dieselbe Welt zurück, welt.runde + 1)
 //          gegner: 'ki' (S4: KI-Gegner, im Spiel) · 'ziel' (S3: stehendes Zielschiff, für Tests) · 'keiner'
+//          lage (S5, nur bei gegner 'ki'): 'duell' (Standard, wie S4) · 'fregatten' · 'verband' — siehe LAGEN
 // BEFEHLE (die einzige Art, wie Spieler/KI die Welt ändern — WARUM: später schicken Mitspieler genau diese an den Gastgeber):
 //          { schiff: id, art: 'schub',  stufe: 0..3 }
 //          { schiff: id, art: 'ruder',  stufe: -2..2 }        — Hand am Ruder: beendet eine laufende Route
@@ -30,10 +31,22 @@ export const ZIELSCHIFF = Object.freeze({ id: 2, x: 2600, y: 3200, kurs: 300 * M
 /** S4: KI-Gegner startet gut 9 km entfernt, rechts voraus, mit Kurs ungefähr auf den Spieler zu. */
 export const GEGNER_START = Object.freeze({ id: 2, x: 2500, y: 9000, kurs: 195 * Math.PI / 180 });
 
-export function erstelleWelt({ seed = 1, gegner = 'ziel', schwierigkeit = 'normal' } = {}) {
+/** S5: Gefechtslagen (Knopf LAGE). Die Fregatten starten links und rechts voraus, weiter auseinander als der Kreuzer.
+ *  WARUM verteilt: Sie kämpfen einzeln und sollen aus verschiedenen Richtungen kommen; schneller sind sie ohnehin zuerst da.
+ *  Die Reihenfolge der Ids ist fest (2, 3, 4) — Gleichlauf. */
+const F_LINKS = Object.freeze({ typ: 'fregatte', x: -5500, y: 8000, kurs: 150 * Math.PI / 180 });
+const F_RECHTS = Object.freeze({ typ: 'fregatte', x: 7500, y: 6000, kurs: 230 * Math.PI / 180 });
+export const LAGEN = Object.freeze({
+  duell: Object.freeze({ name: 'DUELL', schiffe: [{ ...GEGNER_START, typ: 'kreuzer' }] }),
+  fregatten: Object.freeze({ name: '2 FREGATTEN', schiffe: [F_LINKS, F_RECHTS] }),
+  verband: Object.freeze({ name: 'KREUZER + 2 FREGATTEN', schiffe: [{ ...GEGNER_START, typ: 'kreuzer' }, F_LINKS, F_RECHTS] }),
+});
+
+export function erstelleWelt({ seed = 1, gegner = 'ziel', schwierigkeit = 'normal', lage = 'duell' } = {}) {
   const welt = {
     runde: 1,
     schwierigkeit: SCHWIERIGKEIT[schwierigkeit] ? schwierigkeit : 'normal',
+    lage: gegner === 'ki' ? (LAGEN[lage] ? lage : 'duell') : null, // S5
     ende: null,              // S4: { sieger: 'spieler' | 'gegner', zeit }
     tick: 0,
     zeit: 0,
@@ -50,12 +63,14 @@ export function erstelleWelt({ seed = 1, gegner = 'ziel', schwierigkeit = 'norma
     welt.schiffe.push(z);
   } else if (gegner === 'ki') {
     const W = SCHWIERIGKEIT[welt.schwierigkeit];
-    const g = erstelleSchiff({ ...GEGNER_START, typ: 'kreuzer', seite: 'gegner' });
-    g.ki = erstelleKi();
-    g.nachladeFaktor = W.nachlade; g.streuFaktor = W.streu;
-    g.huelle = g.huelleMax = Math.round(g.huelleMax * W.huelle);
-    g.schubStufe = 3;
-    welt.schiffe.push(g);
+    LAGEN[welt.lage].schiffe.forEach((p, i) => {
+      const g = erstelleSchiff({ id: 2 + i, typ: p.typ, x: p.x, y: p.y, kurs: p.kurs, seite: 'gegner' });
+      g.ki = erstelleKi(i * 0.35);
+      g.nachladeFaktor = W.nachlade; g.streuFaktor = W.streu;
+      g.huelle = g.huelleMax = Math.round(g.huelleMax * W.huelle);
+      g.schubStufe = 3;
+      welt.schiffe.push(g);
+    });
   }
   return welt;
 }

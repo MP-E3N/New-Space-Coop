@@ -8,6 +8,7 @@
 // KURVE (S2b): Nimmt der Autopilot vor einer Kurve Fahrt weg, rückt der grüne Soll-Strich am Fahrtbalken auf das Kurventempo
 //        und die Routenzeile sagt „drosselt für Kurve“. Die Schubstufe bleibt hervorgehoben (das ist dein Reisetempo).
 // WAFFEN (S3): je Waffe Ladebalken + BEREIT / FEUER / LÄDT; ZIEL: Abstand, Peilung und Treffer am Zielschiff.
+// S5: Zeile GEGNER listet alle fremden Schiffe (nächstes zuerst, Wracks am Ende); die Ende-Tafel zählt die zerstörten Gegner.
 // REGEL: liest den Sim-Zustand nur. Text wird nur geschrieben, wenn er sich ändert (kein Umbau je Bild).
 
 import { SCHUB_STUFEN, RUDER_STUFEN } from '../sim/konstanten.js';
@@ -28,7 +29,7 @@ export function erstelleHud({ sende, neustart = () => {} }) {
     '<b>Rechtsklick</b> Wegpunkt setzen · <b>Umschalt+Rechtsklick</b> anhängen',
     '<b>Esc</b> / <b>Entf</b> Route löschen · Ruder von Hand beendet die Route',
     '<b>C</b> Kamera: Verfolger / Übersicht / Frei',
-    '<b>R</b> Neustart · Schwierigkeit: Knopf <b>KI</b> unten rechts',
+    '<b>R</b> Neustart · Gegner: Knopf <b>LAGE</b>, Schwierigkeit: Knopf <b>KI</b> unten rechts',
     '<b>P</b> Pause · <b>F9</b> Bildrauschen · <b>H</b> Hilfe aus',
   ].join('<br>');
 
@@ -49,13 +50,13 @@ export function erstelleHud({ sende, neustart = () => {} }) {
       <button type="button" class="routeweg" data-art="routeLoeschen" title="Route löschen (Esc / Entf)">✕</button></div>
     <div class="reihe"><span class="etikett">RUMPF</span><div class="rumpf"></div></div>
     <div class="reihe"><span class="etikett">WAFFEN</span><div class="waffen"></div></div>
-    <div class="reihe"><span class="etikett">ZIEL</span><div class="zieltext"></div></div>`;
+    <div class="reihe"><span class="etikett">GEGNER</span><div class="zieltext"></div></div>`;
   // S4: Gefechtsende
   const ende = document.createElement('div');
   ende.id = 'gefechtsende';
   ende.innerHTML = '<div class="titel"></div><div class="unter"></div><div class="knoepfe">'
     + Object.entries(SCHWIERIGKEIT).map(([k, w]) => '<button type="button" data-schw="' + k + '">NEUSTART ' + w.name + '</button>').join('')
-    + '</div><div class="tipp">oder Taste R (gleiche Schwierigkeit)</div>';
+    + '</div><div class="tipp">oder Taste R (gleiche Lage und Schwierigkeit)</div>';
   ende.addEventListener('click', (e) => { const b = e.target.closest('button[data-schw]'); if (b) { b.blur(); neustart(b.dataset.schw); } });
   document.body.append(hilfe, el, ende);
 
@@ -105,7 +106,11 @@ export function erstelleHud({ sende, neustart = () => {} }) {
       ende.classList.toggle('sieg', e.sieger === 'spieler');
       ende.querySelector('.titel').textContent = e.sieger === 'spieler' ? 'SIEG' : 'NIEDERLAGE';
       const m = Math.floor(e.zeit / 60), sek = String(Math.floor(e.zeit % 60)).padStart(2, '0');
-      ende.querySelector('.unter').textContent = (e.sieger === 'spieler' ? 'Gegnerschiff zerstört' : 'Dein Kreuzer ist verloren')
+      const feinde = welt.schiffe.filter((x) => x.seite === 'gegner');
+      const versenkt = feinde.filter((x) => x.zerstoert).length;
+      ende.querySelector('.unter').textContent = (e.sieger === 'spieler'
+        ? (feinde.length > 1 ? 'Alle ' + feinde.length + ' Gegner zerstört' : 'Gegnerschiff zerstört')
+        : 'Dein Kreuzer ist verloren' + (feinde.length > 1 ? ' · ' + versenkt + ' von ' + feinde.length + ' Gegnern zerstört' : ''))
         + ' · Gefecht ' + m + ':' + sek + ' · KI ' + (SCHWIERIGKEIT[welt.schwierigkeit]?.name ?? '');
       ende.querySelectorAll('button').forEach((b) => b.classList.toggle('an', b.dataset.schw === welt.schwierigkeit));
     });
@@ -140,23 +145,26 @@ function rumpfText(s) {
   return s.zerstoert ? '<em class="verloren">ZERSTÖRT</em>' : balken(s);
 }
 
-const KI_LAGE = { anflug: 'hält auf dich zu', breitseite: 'zeigt die Breitseite', abdrehen: 'dreht ab', ruhe: 'ohne Ziel' };
+const KI_LAGE = { anflug: 'hält auf dich zu', breitseite: 'zeigt die Breitseite', abdrehen: 'dreht ab', ruhe: 'ohne Ziel',
+  lauern: 'lauert achtern' };
 
-/** Nächstes heiles fremdes Schiff: Abstand, Peilung relativ zum Bug, Schild/Hülle, Treffer, was die KI gerade tut. */
+/** S5: alle fremden Schiffe, das nächste zuerst (heller), Wracks als eine Zeile am Ende. Je Schiff: Klasse, Abstand, Peilung
+ *  relativ zum Bug, was die KI gerade tut, darunter Schild/Hülle und Treffer. */
 function zielText(s, welt) {
-  let best = null, d = Infinity;
-  for (const z of welt.schiffe) {
-    if (z.seite === s.seite || z.zerstoert) continue;
-    const a = Math.hypot(z.x - s.x, z.y - s.y);
-    if (a < d) { d = a; best = z; }
-  }
-  if (!best) return '<span class="leer">kein Ziel</span>';
-  const name = best.ki ? 'GEGNER' : 'ZIELSCHIFF';
-  const lage = best.ki ? ' · <i class="kilage">' + (KI_LAGE[best.ki.lage] ?? '') + '</i>' : '';
-  let rel = Math.atan2(best.x - s.x, best.y - s.y) - s.kurs;
-  rel = Math.round(((rel * 180 / Math.PI) % 360 + 540) % 360 - 180);
-  const seite = Math.abs(rel) < 15 ? 'voraus' : Math.abs(rel) > 165 ? 'achteraus' : rel > 0 ? 'rechts' : 'links';
-  return `<b>${name}</b> · ${km(Math.round(d / 100) * 100)} · ${seite} (${rel > 0 ? '+' : ''}${rel}°)${lage}<br>${balken(best, true)} <b class="treffer">${best.treffer ?? 0} Treffer</b>`;
+  const fremde = welt.schiffe.filter((z) => z.seite !== s.seite)
+    .map((z) => ({ z, d: Math.hypot(z.x - s.x, z.y - s.y) }))
+    .sort((a, b) => (a.z.zerstoert - b.z.zerstoert) || (a.d - b.d));
+  if (!fremde.length) return '<span class="leer">kein Ziel</span>';
+  return fremde.map(({ z, d }, i) => {
+    const name = z.seite === 'ziel' ? 'ZIELSCHIFF' : TYP(z).name.toUpperCase();
+    if (z.zerstoert) return `<div class="feind wrack"><b>${name}</b> · zerstört</div>`;
+    const lage = z.ki ? ' · <i class="kilage">' + (KI_LAGE[z.ki.lage] ?? '') + '</i>' : '';
+    let rel = Math.atan2(z.x - s.x, z.y - s.y) - s.kurs;
+    rel = Math.round(((rel * 180 / Math.PI) % 360 + 540) % 360 - 180);
+    const seite = Math.abs(rel) < 15 ? 'voraus' : Math.abs(rel) > 165 ? 'achteraus' : rel > 0 ? 'rechts' : 'links';
+    return `<div class="feind${i === 0 ? ' naechster' : ''}"><b>${name}</b> · ${km(Math.round(d / 100) * 100)} · ${seite} (${rel > 0 ? '+' : ''}${rel}°)${lage}`
+      + `<br>${balken(z, true)} <b class="treffer">${z.treffer ?? 0} Treffer</b></div>`;
+  }).join('');
 }
 
 const km = (m) => (m / 1000).toFixed(1).replace('.', ',') + ' km';

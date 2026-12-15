@@ -1,4 +1,5 @@
 // ZWECK: Waffen der Schiffe (S3): Breitseiten links/rechts und Bugwaffe, Nachladen, Zielwahl, Salven, Geschosse, Treffer.
+//        S5: Turm der Fregatte (rundum, leicht).
 // LIEFERT: erstelleWaffen(typ) → Waffenzustand je Schiff · schrittWaffen(welt) (einmal je Sim-Schritt, nach der Bewegung)
 //          feuerLoesung(schuetze, waffe, ziel) → { richtung, abstand, zeit } | null · imBogen(schiff, waffe, richtung) → bool
 //          rohrPunkt(schiff, waffe, i) → { x, y } · WAFFEN_DATEN (Typwerte)
@@ -35,6 +36,12 @@ export const WAFFEN_DATEN = Object.freeze({
     bogen: 12 * GRAD, reichweite: 6500, nachladen: 20, rohre: 1, salveTakt: 0,
     tempo: 1100, streu: 0.15 * GRAD, schaden: 45, schwer: true,
   }),
+  // S5: Turm der Fregatte — dreht rundum (Fächer 360°), schießt oft, aber leicht. Kürzere Reichweite als die Breitseite:
+  // WARUM: Die Fregatte muss nah heran, und dort ist sie in Reichweite der Kreuzer-Breitseite.
+  turm: Object.freeze({
+    bogen: Math.PI, reichweite: 3200, nachladen: 7, rohre: 2, salveTakt: 0.3,
+    tempo: 700, streu: 0.6 * GRAD, schaden: 5, schwer: false,
+  }),
 });
 
 /** Bewaffnung je Schiffsklasse: Art, Richtung relativ zum Bug, Name für die Anzeige. */
@@ -43,6 +50,9 @@ const BEWAFFNUNG = Object.freeze({
     { art: 'breitseite', richtung: -Math.PI / 2, name: 'BACKBORD' },
     { art: 'bug', richtung: 0, name: 'BUG' },
     { art: 'breitseite', richtung: Math.PI / 2, name: 'STEUERBORD' },
+  ],
+  fregatte: [
+    { art: 'turm', richtung: 0, name: 'TURM' },
   ],
 });
 
@@ -65,6 +75,7 @@ export function rohrPunkt(s, w, i) {
   const t = SCHIFFSTYPEN[s.typ], D = WAFFEN_DATEN[w.art];
   let laengs, quer;
   if (w.art === 'bug') { laengs = t.laenge * 0.5; quer = 0; }
+  else if (w.art === 'turm') { laengs = t.laenge * 0.15; quer = 0; } // S5: Turm auf dem Vorschiff
   else {
     laengs = D.rohre > 1 ? (i / (D.rohre - 1) - 0.5) * t.laenge * 0.6 : 0;
     quer = Math.sign(w.richtung) * t.breite * 0.5;

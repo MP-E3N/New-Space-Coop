@@ -6,7 +6,7 @@
 
 import './oberflaeche/stil.css';
 import './grafik/rauschen.css';
-import { erstelleWelt, befehl, schritt, schiffMitId, neustart } from './sim/welt.js';
+import { erstelleWelt, befehl, schritt, schiffMitId, neustart, LAGEN } from './sim/welt.js';
 import { SCHWIERIGKEIT } from './sim/ki.js';
 import { DT } from './sim/konstanten.js';
 import { erstelleGrafik } from './grafik/grafik.js';
@@ -17,7 +17,7 @@ import { erstelleEingabe } from './oberflaeche/eingabe.js';
 
 const SPIELER = 1; // id des eigenen Schiffs
 
-// S4: Duell gegen einen KI-Gegner. Schwierigkeit kommt vom KI-Knopf (im Browser gemerkt).
+// S4: Gefecht gegen KI-Gegner. Schwierigkeit kommt vom KI-Knopf, die Lage (S5: welche Gegner) vom LAGE-Knopf (beides gemerkt).
 let welt = null;
 const sende = (b) => befehl(welt, { schiff: SPIELER, ...b });
 
@@ -25,12 +25,12 @@ const grafik = erstelleGrafik(document.getElementById('leinwand'), { folgeId: SP
 const rauschen = erstelleRauschen();
 const hud = erstelleHud({ sende, neustart: (k) => starteNeu(k) });
 const knoepfe = erstelleKnoepfe({ rauschen, neustart: () => starteNeu() });
-welt = erstelleWelt({ seed: 1, gegner: 'ki', schwierigkeit: knoepfe.schwierigkeit });
+welt = erstelleWelt({ seed: 1, gegner: 'ki', schwierigkeit: knoepfe.schwierigkeit, lage: knoepfe.lage });
 /** Neues Gefecht in DERSELBEN Welt (Eingabe und Grafik halten sie fest). Anderer Seed je Runde → andere Streuung. */
 function starteNeu(schwierigkeit = knoepfe.schwierigkeit) {
   knoepfe.setzeSchwierigkeit(schwierigkeit);
-  neustart(welt, { seed: welt.runde + 1, gegner: 'ki', schwierigkeit });
-  knoepfe.meldung('NEUES GEFECHT · KI ' + SCHWIERIGKEIT[schwierigkeit].name);
+  neustart(welt, { seed: welt.runde + 1, gegner: 'ki', schwierigkeit, lage: knoepfe.lage });
+  knoepfe.meldung('NEUES GEFECHT · ' + LAGEN[knoepfe.lage].name + ' · KI ' + SCHWIERIGKEIT[schwierigkeit].name);
 }
 erstelleEingabe({
   welt, schiffId: SPIELER, sende,

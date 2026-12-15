@@ -66,6 +66,10 @@ body.zieht #leinwand { cursor: grabbing; }
 #bruecke .rumpf small.kritisch { color: #ff7a5a; }
 #bruecke .rumpf .verloren { font-style: normal; color: #ff5a3a; letter-spacing: 0.2em; }
 #bruecke .zieltext .kilage { font-style: normal; color: #ff9a6a; }
+/* S5: mehrere Gegner — das nächste hell, die anderen gedämpft, Wracks einzeilig */
+#bruecke .zieltext .feind + .feind { margin-top: 4px; }
+#bruecke .zieltext .feind:not(.naechster) { opacity: 0.72; }
+#bruecke .zieltext .feind.wrack { color: var(--bern-matt); }
 #gefechtsende { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); min-width: 420px; text-align: center; background: var(--grund);
   border: 1px solid #8a3a2a; padding: 18px 26px 16px; display: none; }
 #gefechtsende.an { display: block; }

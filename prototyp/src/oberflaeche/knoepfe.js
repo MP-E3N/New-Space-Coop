@@ -3,13 +3,15 @@
 //          get schwierigkeit }
 // S4: Knopf ↻ NEUSTART (Taste R) und Knopf KI: LEICHT / NORMAL / SCHWER (reihum, im Browser gemerkt; gilt ab dem nächsten
 //     Neustart — WARUM nicht sofort: ein Klick soll kein laufendes Gefecht abbrechen).
+// S5: Knopf LAGE: DUELL / 2 FREGATTEN / KREUZER + 2 FREGATTEN (genauso: reihum, gemerkt, ab Neustart) → get lage.
 // HERKUNFT: Rauschen-Knopf und Stärke-Regler nach Schwarmfront src/gefecht/gefecht.js (R33b/R33c) nachgebaut:
 //           gleiche Beschriftung, Taste F9, Stärke 0–200 % in 5er-Schritten, beides im Browser gemerkt.
 // REGEL: reine Bedienung — ändert die Sim nicht (Pause hält nur die Hauptschleife an, siehe main.js).
 
 import { SCHWIERIGKEIT } from '../sim/ki.js';
+import { LAGEN } from '../sim/welt.js';
 
-const SCHLUESSEL = { rauschen: 'flottenbund.rauschen', staerke: 'flottenbund.rauschenStaerke', ki: 'flottenbund.ki' };
+const SCHLUESSEL = { rauschen: 'flottenbund.rauschen', staerke: 'flottenbund.rauschenStaerke', ki: 'flottenbund.ki', lage: 'flottenbund.lage' };
 const merke = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* ohne Speicher */ } };
 const lies = (k, std) => { try { return localStorage.getItem(k) ?? std; } catch { return std; } };
 
@@ -33,6 +35,7 @@ export function erstelleKnoepfe({ rauschen, neustart = () => {} }) {
     return b;
   };
   const neuKnopf = knopf('neustart-knopf', 'Gefecht neu beginnen (Taste R)');
+  const lageKnopf = knopf('lage-knopf', 'Welche Gegner kommen (gilt ab dem nächsten Neustart)');
   const kiKnopf = knopf('ki-knopf', 'Schwierigkeit des KI-Gegners (gilt ab dem nächsten Neustart)');
   const reglerKnopf = knopf('regler-knopf', 'Stärke des Bildrauschens einstellen');
   const rauschenKnopf = knopf('rauschen-knopf', 'Retro-Bildrauschen an/aus (Taste F9)');
@@ -51,6 +54,16 @@ export function erstelleKnoepfe({ rauschen, neustart = () => {} }) {
   }
   kiKnopf.addEventListener('click', () => setzeSchwierigkeit(stufen[(stufen.indexOf(schwierigkeit) + 1) % stufen.length]));
   zeigeKi();
+
+  // S5: Gefechtslage (Duell / 2 Fregatten / Verband) — wie die Schwierigkeit: reihum, gemerkt, gilt ab Neustart
+  const lagen = Object.keys(LAGEN);
+  let lage = lagen.includes(lies(SCHLUESSEL.lage, 'duell')) ? lies(SCHLUESSEL.lage, 'duell') : 'duell';
+  const zeigeLage = () => { lageKnopf.textContent = 'LAGE: ' + LAGEN[lage].name; };
+  lageKnopf.addEventListener('click', () => {
+    lage = lagen[(lagen.indexOf(lage) + 1) % lagen.length]; merke(SCHLUESSEL.lage, lage); zeigeLage();
+    meldung('LAGE ' + LAGEN[lage].name + ' — gilt ab Neustart (R)');
+  });
+  zeigeLage();
 
   // Pause
   let pausiert = false;
@@ -103,6 +116,7 @@ export function erstelleKnoepfe({ rauschen, neustart = () => {} }) {
     schalteRauschen: () => setzeRauschen(!rauschen.an),
     get pausiert() { return pausiert; },
     get schwierigkeit() { return schwierigkeit; },
+    get lage() { return lage; },
     setzeSchwierigkeit: (k) => setzeSchwierigkeit(k, false),
   };
 }

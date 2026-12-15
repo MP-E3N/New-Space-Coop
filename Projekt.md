@@ -3,7 +3,7 @@
 Ein 3D-Raumkampfspiel, in dem **mehrere Spieler gemeinsam eine Flotte bilden**. Jeder Spieler ist Kapitän
 **genau eines großen, trägen Kriegsschiffs**. Zusammen kämpfen sie auf einer Schlachtkarte gegen eine KI-Flotte.
 
-**Stand (2026-12-14):** Im Browser-Prototyp sind **S1 – Schiff fahren**, **S2 – Wegpunkte** und **S3 – Waffen** abgenommen. **S4 – KI-Gegner** ist abgenommen (2026-12-14).
+**Stand (2026-12-15):** Im Browser-Prototyp sind **S1 – Schiff fahren**, **S2 – Wegpunkte**, **S3 – Waffen** und **S4 – KI-Gegner** abgenommen. **S5 – Mehrere Gegner** (mit der neuen Fregatte) ist abgenommen (2026-12-15).
 Unreal ist noch nicht installiert.
 
 **Zuerst ein Browser-Prototyp (Entscheidung 2026-12-13):** Bevor Unreal installiert wird, entsteht in `prototyp/`
@@ -22,13 +22,14 @@ Wenn der Prototyp Spaß macht, wird das Spiel in Unreal richtig gebaut (Meilenst
 | S3 | Breitseiten + Bugwaffe mit Schwarmfront-Optik, Feuer automatisch, Zielschiff | abgenommen 2026-12-14 |
 | S4 | KI-Gegner (Schwierigkeit wählbar), Schild + Hülle, Zerstörung, Neustart | abgenommen 2026-12-14 |
 | S4b | Deine Anmerkungen: Drehen auf der Stelle, nahe Wegpunkte, kleinere Wegpunkt-Marken | abgenommen 2026-12-14 |
+| S5 | Mehrere Gegner, die einzeln kämpfen, neue kleinere Klasse Fregatte, Knopf LAGE, Feindmarken | abgenommen 2026-12-15 |
 
 ### Starten
 In PowerShell im Ordner `Flottenbund\prototyp`: `npm run dev` startet die Seite auf **http://localhost:5182**.
-Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen, Gefecht, Wächter für die Trennung Sim/Grafik; 52 Tests).
+Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen, Gefecht, mehrere Gegner, Wächter für die Trennung Sim/Grafik; 61 Tests).
 (Für Claude: Vorschau-Eintrag `flottenbund` in `Projekte\.claude\launch.json`.)
 
-### Steuerung (S1–S4)
+### Steuerung (S1–S5)
 | Taste | Wirkung |
 |---|---|
 | **W / S** (oder ↑ / ↓) | Schubstufe hoch / runter: STOPP · LANGSAM · HALB · VOLL |
@@ -41,6 +42,7 @@ Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen
 | **Linke Maus ziehen** | Kamera drehen und neigen (freie Kamera) |
 | **C** | Kamera: Verfolger · Übersicht · Frei (wie in Schwarmfront) |
 | **R** (oder ↻ NEUSTART unten rechts) | neues Gefecht (S4) |
+| Knopf **LAGE: …** unten rechts | Welche Gegner kommen: DUELL · 2 FREGATTEN · KREUZER + 2 FREGATTEN, gilt ab dem nächsten Neustart (S5) |
 | Knopf **KI: …** unten rechts | Schwierigkeit LEICHT · NORMAL · SCHWER, gilt ab dem nächsten Neustart (S4) |
 | **P** | Pause · **F9** Bildrauschen an/aus · **H** Tastenhilfe aus/an |
 Die Stufen lassen sich auch in der Brückenanzeige unten links anklicken. Unten rechts: ⚙ REGLER (Rauschen-Stärke 0–200 %), Rauschen, Pause.
@@ -121,9 +123,29 @@ Deine Entscheidungen: **ein Schild ums ganze Schiff, der nachlädt**, **Duell et
   Gewinnen muss man also durch Manövrieren: den Gegner in einen geladenen Fächer drehen, ohne selbst lange in seinem zu liegen.
 - Werte stehen in `schiffstypen.js` (Schild/Hülle), `KI` und `SCHWIERIGKEIT` in `prototyp/src/sim/ki.js`.
 
+### Mehrere Gegner und Fregatte (S5)
+Deine Entscheidungen: **mehr KI-Gegner**, sie **kämpfen einzeln** (keine Formation, kein gebündeltes Feuer), dazu **eine zweite, kleinere Klasse**.
+- **Lagen** (Knopf LAGE, im Browser gemerkt, gilt ab Neustart): **DUELL** (wie S4, Standard) · **2 FREGATTEN** · **KREUZER + 2 FREGATTEN**.
+  Die Fregatten starten links und rechts voraus, weiter auseinander als der Kreuzer, und sind schneller da.
+- **Fregatte:** 140 m lang (Kreuzer 320 m). VOLL 130 m/s (Kreuzer 90), 0 auf VOLL in etwa 26 s, Wendekreis halb so weit. Schild 50, Hülle 150.
+  Waffe: ein **Turm, der rundum schießt**, 3,2 km weit, alle 7 s zwei leichte Schüsse zu je 5. Sie ist schwach, aber schwer zu fassen.
+- **Fregatten-KI „lauert achtern“:** Sie sucht sich einen Punkt 2 km schräg hinter deinem Heck (etwa 34° neben dem Heck), also außerhalb
+  beider Breitseiten-Fächer, und fährt dort mit. Ihr Turm trifft von überall. Dreht dein Kreuzer hart, wandert dieser Punkt schneller, als sie folgen kann:
+  Das ist deine Chance, sie in einen Fächer zu bekommen. Näher als 1 km dreht sie ab.
+  Erster Versuch (verworfen): Sie kreiste querab wie der Kreuzer und fuhr damit genau in deine Breitseite. Wer nur dastand, gewann sogar auf SCHWER.
+- **Einzeln:** Jede KI nimmt ihr nächstes Ziel und denkt zu eigener Zeit (versetzt). Der KI-Kreuzer verhält sich wie in S4.
+- **Ende:** SIEG erst, wenn alle Gegner zerstört sind. Die Tafel zählt sie („Alle 3 Gegner zerstört“ bzw. „1 von 3 Gegnern zerstört“).
+- **Brücke:** Die Zeile heißt jetzt **GEGNER** und listet alle fremden Schiffe: das nächste hell und zuerst, die anderen gedämpft, Wracks einzeilig am Ende.
+- **Feindmarken:** Über jedem heilen Gegner steht eine rote Raute, die auf dem Schirm immer gleich groß ist (Kreuzer groß, Fregatte klein).
+  Sie blendet aus, wenn das Schiff selbst groß genug im Bild ist. Grund: Aus der Übersicht sah man vorher keinen Gegner.
+- **Gemessen (Sim ohne Browser, NORMAL):** Zwei Fregatten besiegen einen Spieler, der nur dasteht, nach etwa 4,5 Minuten (LEICHT knapp 5,5, SCHWER 4).
+  Ein Spieler-Ersatz, der wie die KI kämpft (nur Breitseite querab), gewinnt gegen zwei Fregatten nur auf LEICHT. Gegen eine allein gewinnt er.
+  Der Verband (Kreuzer + 2 Fregatten) ist klar die schwerste Lage. Wer dasteht, ist nach gut 2 Minuten verloren. Das ist Absicht, später kommen Mitspieler dazu.
+- Werte: Fregatte in `schiffstypen.js`, Turm in `WAFFEN_DATEN` (`waffen.js`), `KI_KLASSE` in `ki.js`, Startpunkte in `LAGEN` (`welt.js`).
+
 ### Aufbau
 - `src/sim/`: reine Spiellogik im festen Takt (30 Hz), ohne Three.js, DOM, `Math.random` und Uhrzeit.
-  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `waffen.js` (S3: Waffen, Zielwahl mit Vorhalt, Salven, Geschosse, Treffer; Ereignisse `welt.ereignisse` gelten nur einen Schritt), `schaden.js` (S4: Schild, Hülle, Zerstörung, `welt.ende`), `ki.js` (S4: KI-Gegner und Schwierigkeit), `schiffstypen.js` (Fahrwerte, Schild, Hülle), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
+  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `waffen.js` (S3: Waffen, Zielwahl mit Vorhalt, Salven, Geschosse, Treffer; Ereignisse `welt.ereignisse` gelten nur einen Schritt), `schaden.js` (S4: Schild, Hülle, Zerstörung, `welt.ende`), `ki.js` (S4: KI-Gegner und Schwierigkeit; S5: `KI_KLASSE`, Fregatte lauert), `schiffstypen.js` (Fahrwerte, Schild, Hülle; S5: Fregatte), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
   Befehle: `schub`, `ruder`, `route` (Punkte, anhängen ja/nein), `routeLoeschen`, `kurs` (S4: Kurs halten). Zerstörte Schiffe nehmen keine Befehle an.
   `neustart(welt, …)` setzt dieselbe Welt zurück (`welt.runde` + 1), weil Grafik und Eingabe sie festhalten. Die Route ist Teil des Schiffszustands (also auch Koop-tauglich).
   Der Autopilot stellt `ruderSoll` und `tempoGrenze` (Kurventempo); `schiff.js` fährt dann höchstens min(Schubstufe, tempoGrenze).
@@ -133,15 +155,17 @@ Deine Entscheidungen: **ein Schild ums ganze Schiff, der nachlädt**, **Duell et
   Positionslichter rot = links / grün = rechts, Kielspur), `routengrafik.js` (Route, Wegpunkte, Lot, Klick-Puls),
   `kamera.js` (Hülle: Schiffslage + Maus + Nebel) um `schwarmkamera.js` (S2c, aus Schwarmfront kopiert, nur Zoomgrenzen angepasst).
   `faechergrafik.js` (S3: Schussfächer + Ladebogen), `waffen/shader.js` + `waffen/flakgrafik.js` (S3: Schwarmfront-Optik, siehe unten).
-  S4: `schiffgrafik.js` mit Schildblase und Wrack, `grafik.js` mit Explosionskette beim Untergang.
+  S4: `schiffgrafik.js` mit Schildblase und Wrack, `grafik.js` mit Explosionskette beim Untergang (S5: nach Schiffsgröße).
+  S5: `feindmarken.js` (rote Rauten über Gegnern).
   `grafik.js` liefert außerdem `nachSchritt(welt)` (nach JEDEM Sim-Schritt aufrufen, übernimmt Schüsse/Treffer in die Effekte) und `kartenPunkt(x, y)`: Bildschirmpunkt → Kartenpunkt für den Rechtsklick.
-- `src/oberflaeche/`: Brückenanzeige mit Routenzeile, Zeile RUMPF und Tafel SIEG/NIEDERLAGE (`hud.js`), Tasten + Rechtsklick (`eingabe.js`), Knopfleiste mit Neustart und KI-Schwierigkeit + Meldungen (`knoepfe.js`), `stil.css`.
+- `src/oberflaeche/`: Brückenanzeige mit Routenzeile, Zeile RUMPF und Tafel SIEG/NIEDERLAGE (`hud.js`), Tasten + Rechtsklick (`eingabe.js`), Knopfleiste mit Neustart, LAGE (S5) und KI-Schwierigkeit + Meldungen (`knoepfe.js`), `stil.css`.
 - `src/main.js`: Hauptschleife (feste Sim-Schritte, Grafik so oft wie möglich).
 - `tests/`: `fahren.mjs` (Anfahren, Bremsweg, Wendekreis, Ruderträgheit, Gleichlauf), `route.mjs` (Wegpunkt erreicht, 4-Punkte-Route,
   Kurven schneiden, kein Pendeln, Punkt hinter/neben dem Schiff, Anhängen, Hand am Ruder, Kartenrand, Gleichlauf; S2b: angehängte
   Punkte nicht überspringen, Bremsen vor der Kehre, wieder Gas danach, nie über der Schubstufe, kein Kreisen),
   `waffen.mjs` (S3: Fächer je Seite, Reichweite, Nachladen, Salve, Treffer, Vorhalt, Verpuffen, Gleichlauf),
   `gefecht.mjs` (S4: Schild vor Hülle, Schild-Nachladen, Zerstörung und Ende, Wrack, Kurs-Befehl, KI-Abstand, Duelldauer, Schwierigkeit, Neustart, Gleichlauf),
+  `flotte.mjs` (S5: Lagen, Fregatte schneller/schwächer, Turm rundum, Lauern außerhalb der Fächer, einzeln denken, Ende nach dem letzten Gegner, Dauer gegen zwei Fregatten, eine Fregatte verliert, Gleichlauf im Verband),
   `reinheit.mjs` (Wächter: `src/sim/` bleibt sauber).
 - **Aus Schwarmfront kopiert** (Herkunft steht jeweils im Dateikopf): `src/grafik/rauschen.js` (unverändert) und `src/grafik/rauschen.css`
   (`#rauschen`-Teil unverändert, Knöpfe/Regler im gleichen Aussehen). `src/grafik/schwarmkamera.js` (nur Zoomgrenzen angepasst).
