@@ -1,5 +1,8 @@
 // ZWECK: Brückenanzeige unten links (Schub, Fahrt, Kurs, Ruder, Route) und Tastenhilfe oben links.
-// LIEFERT: erstelleHud({ sende, neustart }) → { aktualisiere(schiff, welt), schalteHilfe() }
+// LIEFERT: erstelleHud({ sende, neustart, waehleZiel }) → { aktualisiere(schiff, welt), schalteHilfe() }
+// S6: GEGNER-Einträge sind anklickbar (waehleZiel(id), erneuter Klick wählt ab), das gewählte Ziel ist bernsteinfarben markiert.
+//     Zeile WAFFEN fasst die Türme zu einem Eintrag TÜRME zusammen (ABWEHR, wenn sie gerade auf eine Rakete schießen).
+//     Zeile RAKETEN: Vorrat, Zustand (BEREIT · F / kein Ziel / lädt / leer) und Warnung bei anfliegenden Raketen.
 //          neustart(schwierigkeit) wird von den Knöpfen der Gefechtsende-Tafel aufgerufen (main.js)
 // S4: Zeile RUMPF (Schild blau, Hülle bernstein → rot), Zeile ZIEL mit Schild/Hülle des Gegners und was die KI gerade tut,
 //     Tafel SIEG / NIEDERLAGE mit Gefechtsdauer und Neustart je Schwierigkeit.
@@ -18,7 +21,7 @@ import { SCHWIERIGKEIT } from '../sim/ki.js';
 
 const RUDER_KURZ = { '-2': 'HART L', '-1': 'LINKS', 0: 'MITTE', 1: 'RECHTS', 2: 'HART R' };
 
-export function erstelleHud({ sende, neustart = () => {} }) {
+export function erstelleHud({ sende, neustart = () => {}, waehleZiel = () => {} }) {
   const hilfe = document.createElement('div');
   hilfe.id = 'hilfe';
   hilfe.innerHTML = [
@@ -28,6 +31,7 @@ export function erstelleHud({ sende, neustart = () => {} }) {
     '<b>Mausrad</b> Zoom · <b>linke Maus ziehen</b> Kamera drehen',
     '<b>Rechtsklick</b> Wegpunkt setzen · <b>Umschalt+Rechtsklick</b> anhängen',
     '<b>Esc</b> / <b>Entf</b> Route löschen · Ruder von Hand beendet die Route',
+    '<b>Linksklick</b> auf Gegner / <b>Tab</b> Ziel wählen · <b>X</b> abwählen · <b>F</b> Rakete',
     '<b>C</b> Kamera: Verfolger / Übersicht / Frei',
     '<b>R</b> Neustart · Gegner: Knopf <b>LAGE</b>, Schwierigkeit: Knopf <b>KI</b> unten rechts',
     '<b>P</b> Pause · <b>F9</b> Bildrauschen · <b>H</b> Hilfe aus',
@@ -50,6 +54,7 @@ export function erstelleHud({ sende, neustart = () => {} }) {
       <button type="button" class="routeweg" data-art="routeLoeschen" title="Route löschen (Esc / Entf)">✕</button></div>
     <div class="reihe"><span class="etikett">RUMPF</span><div class="rumpf"></div></div>
     <div class="reihe"><span class="etikett">WAFFEN</span><div class="waffen"></div></div>
+    <div class="reihe"><span class="etikett">RAKETEN</span><div class="raketentext"></div></div>
     <div class="reihe"><span class="etikett">GEGNER</span><div class="zieltext"></div></div>`;
   // S4: Gefechtsende
   const ende = document.createElement('div');
@@ -61,6 +66,8 @@ export function erstelleHud({ sende, neustart = () => {} }) {
   document.body.append(hilfe, el, ende);
 
   el.addEventListener('click', (e) => {
+    const f = e.target.closest('.feind[data-id]'); // S6: Eintrag in GEGNER anklicken = Ziel wählen / abwählen
+    if (f) { waehleZiel(f.classList.contains('gewaehlt') ? null : +f.dataset.id); return; }
     const b = e.target.closest('button[data-art]');
     if (!b) return;
     sende(b.dataset.stufe === undefined ? { art: b.dataset.art } : { art: b.dataset.art, stufe: +b.dataset.stufe });
@@ -72,7 +79,7 @@ export function erstelleHud({ sende, neustart = () => {} }) {
     fahrt: q('.fahrt'), kurs: q('.kurs'), drehung: q('.drehung'),
     balkenIst: q('.balken .ist'), balkenSoll: q('.balken .soll'), ruderIst: q('.ruderlage .ist'),
     schub: [...el.querySelectorAll('.schub button')], ruder: [...el.querySelectorAll('.ruder button')],
-    rumpf: q('.rumpf'), routeText: q('.routetext'), routeWeg: q('.routeweg'), waffen: q('.waffen'), zielText: q('.zieltext'),
+    rumpf: q('.rumpf'), routeText: q('.routetext'), routeWeg: q('.routeweg'), waffen: q('.waffen'), zielText: q('.zieltext'), raketen: q('.raketentext'),
   };
   const alt = {};
   const setze = (schluessel, wert, fn) => { if (alt[schluessel] !== wert) { alt[schluessel] = wert; fn(wert); } };
@@ -99,6 +106,7 @@ export function erstelleHud({ sende, neustart = () => {} }) {
     setze('waffen', waffenText(s), (w) => { teile.waffen.innerHTML = w; });
     setze('rumpf', rumpfText(s), (w) => { teile.rumpf.innerHTML = w; });
     setze('ziel', welt ? zielText(s, welt) : '', (w) => { teile.zielText.innerHTML = w; });
+    setze('raketen', welt ? raketenText(s, welt) : '', (w) => { teile.raketen.innerHTML = w; });
     const e = welt?.ende;
     setze('ende', e ? e.sieger + '|' + welt.schwierigkeit + '|' + welt.runde : '', () => {
       ende.classList.toggle('an', !!e);
@@ -121,13 +129,36 @@ export function erstelleHud({ sende, neustart = () => {} }) {
 
 /** Je Waffe: Name, Ladebalken, BEREIT / FEUER / LÄDT n s (ganze Sekunden, damit der Text nicht je Bild wechselt). */
 function waffenText(s) {
-  return (s.waffen ?? []).map((w) => {
+  const tuerme = (s.waffen ?? []).filter((w) => WAFFEN_DATEN[w.art].turm);
+  return (s.waffen ?? []).filter((w) => !WAFFEN_DATEN[w.art].turm).map((w) => {
     const D = WAFFEN_DATEN[w.art];
     const feuert = w.salveRest > 0, bereit = !feuert && w.nachladen <= 0;
     const anteil = bereit ? 100 : feuert ? 0 : Math.floor((1 - w.nachladen / D.nachladen) * 20) * 5;
     const zustand = feuert ? '<em class="feuer">FEUER</em>' : bereit ? '<em class="bereit">BEREIT</em>' : 'LÄDT ' + Math.ceil(w.nachladen) + ' s';
     return `<div class="waffe${bereit ? ' an' : ''}"><span>${w.name}</span><i class="lade"><i style="width:${anteil}%"></i></i><small>${zustand}</small></div>`;
-  }).join('');
+  }).join('') + (tuerme.length ? turmText(tuerme) : '');
+}
+
+/** S6: alle Türme als ein Eintrag — Anzahl, Ladebalken des am weitesten geladenen, ABWEHR bei Feuer auf eine Rakete. */
+function turmText(tuerme) {
+  const feuert = tuerme.some((w) => w.salveRest > 0), abwehr = tuerme.some((w) => w.salveRest > 0 && w.zielRakete);
+  const rest = Math.min(...tuerme.map((w) => w.nachladen)), D = WAFFEN_DATEN[tuerme[0].art];
+  const bereit = !feuert && rest <= 0;
+  const anteil = bereit ? 100 : feuert ? 0 : Math.floor((1 - rest / D.nachladen) * 20) * 5;
+  const zustand = abwehr ? '<em class="feuer">ABWEHR</em>' : feuert ? '<em class="feuer">FEUER</em>' : bereit ? '<em class="bereit">BEREIT</em>' : 'LÄDT ' + Math.ceil(rest) + ' s';
+  return `<div class="waffe${bereit ? ' an' : ''}"><span>TÜRME ×${tuerme.length}</span><i class="lade"><i style="width:${anteil}%"></i></i><small>${zustand}</small></div>`;
+}
+
+/** S6: Vorrat als Kästchen, Zustand, Warnung bei anfliegenden feindlichen Raketen (ganze Sekunden, kein Text-Flackern). */
+function raketenText(s, welt) {
+  const r = s.raketen;
+  const anflug = (welt.raketen ?? []).filter((x) => x.seite !== s.seite && x.ziel === s.id).length;
+  const warnung = anflug ? ' <em class="warnung">⚠ ' + anflug + (anflug === 1 ? ' RAKETE' : ' RAKETEN') + ' IM ANFLUG</em>' : '';
+  if (!r) return '<span class="leer">keine an Bord</span>' + warnung;
+  const kaestchen = '<span class="vorrat">' + Array.from({ length: 8 }, (_, i) => '<i class="' + (i < r.vorrat ? 'voll' : '') + '"></i>').join('') + '</span>';
+  const zustand = s.zerstoert ? '' : r.vorrat <= 0 ? 'leer' : r.pause > 0 ? 'lädt ' + Math.ceil(r.pause) + ' s'
+    : s.zielId == null ? 'kein Ziel · <b>Tab</b> / Klick' : '<em class="bereit">BEREIT · F</em>';
+  return kaestchen + ' <small>' + r.vorrat + ' · ' + zustand + '</small>' + warnung;
 }
 
 /** Zwei Balken: Schild (blau) und Hülle. Auf 5 % gerundet, damit der Text nicht je Bild wechselt. */
@@ -162,7 +193,8 @@ function zielText(s, welt) {
     let rel = Math.atan2(z.x - s.x, z.y - s.y) - s.kurs;
     rel = Math.round(((rel * 180 / Math.PI) % 360 + 540) % 360 - 180);
     const seite = Math.abs(rel) < 15 ? 'voraus' : Math.abs(rel) > 165 ? 'achteraus' : rel > 0 ? 'rechts' : 'links';
-    return `<div class="feind${i === 0 ? ' naechster' : ''}"><b>${name}</b> · ${km(Math.round(d / 100) * 100)} · ${seite} (${rel > 0 ? '+' : ''}${rel}°)${lage}`
+    const gew = z.id === s.zielId, hell = gew || (s.zielId == null && i === 0);
+    return `<div class="feind${hell ? ' naechster' : ''}${gew ? ' gewaehlt' : ''}" data-id="${z.id}" title="${gew ? 'Klick: Ziel abwählen' : 'Klick: als Ziel wählen'}">${gew ? '<b class="zielzeichen">◆ ZIEL</b> ' : ''}<b>${name}</b> · ${km(Math.round(d / 100) * 100)} · ${seite} (${rel > 0 ? '+' : ''}${rel}°)${lage}`
       + `<br>${balken(z, true)} <b class="treffer">${z.treffer ?? 0} Treffer</b></div>`;
   }).join('');
 }

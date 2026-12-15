@@ -3,6 +3,8 @@
 // S4: Schildblase (bläuliche Hülle um das Schiff) leuchtet bei jedem Treffer auf, den der Schild abfängt — umso kräftiger,
 //     je voller der Schild noch ist. Zerstörte Schiffe werden zum dunklen Wrack (kein Triebwerk, keine Lichter, keine Spur).
 //     Neue Runde (welt.runde) → alle Modelle und Spuren neu.
+// S6: Türme (Deckturm des Kreuzers, Turm der Fregatte) als kleine Drehtürme mit Rohr an den Orten aus BEWAFFNUNG; sie drehen
+//     zu ihrem aktuellen Ziel (Schiff oder Rakete) und bleiben sonst in der letzten Richtung.
 // REGEL: liest den Sim-Zustand nur. Modelle entstehen beim ersten Sehen einer Schiffs-id und verschwinden, wenn die id fehlt.
 // PLATZHALTER: länglicher Rumpf mit spitzem Bug, Aufbau achtern, drei Triebwerke am Heck. Bewusst schlicht und eigen
 //        (keine Anlehnung an fremde Schiffe). Rot = linke Seite, Grün = rechte Seite, damit man die Lage sofort erkennt.
@@ -11,6 +13,7 @@ import * as THREE from 'three';
 import { TYP, tempoLaengs } from '../sim/schiff.js';
 import { lageSchiff, drehungY } from './lage.js';
 import { leuchtTextur } from './leuchtbild.js';
+import { BEWAFFNUNG, WAFFEN_DATEN } from '../sim/waffen.js';
 
 const SPUR_MAX = 800;          // Punkte der Kielspur
 const SPUR_ABSTAND = 15;       // m zwischen zwei Spurpunkten → bis 12 km Spur (ein Vollkreis bei voller Fahrt ≈ 7 km)
@@ -27,7 +30,7 @@ function leuchtpunkt(farbe, groesse) {
   return s;
 }
 
-function baueModell(typ) {
+function baueModell(typ, typName) {
   const L = typ.laenge, B = typ.breite, H = typ.hoehe;
   const gruppe = new THREE.Group();
 
@@ -82,7 +85,22 @@ function baueModell(typ) {
   blase.visible = false;
   gruppe.add(blase);
 
-  return { gruppe, gluehen, lichter: [links, rechts], blase, glut: 0, blitz: 0, wrack: false };
+  // S6: Türme — Sockel + Rohr, Rohr zeigt im Ruhezustand nach vorn (−z)
+  const tuerme = [];
+  for (const w of BEWAFFNUNG[typName] ?? []) {
+    if (!WAFFEN_DATEN[w.art].turm) continue;
+    const gross = w.art === 'turm' ? 1.25 : 1; // der Fregatten-Turm ist ihre Hauptwaffe
+    const turm = new THREE.Group();
+    const sockel = new THREE.Mesh(new THREE.CylinderGeometry(B * 0.16 * gross, B * 0.19 * gross, H * 0.35, 10), metall(0x5b544b));
+    const rohr = new THREE.Mesh(new THREE.BoxGeometry(B * 0.05 * gross, B * 0.05 * gross, B * 0.42 * gross), metall(0x3e3a35, 0.4));
+    rohr.position.set(0, H * 0.08, -B * 0.24 * gross);
+    turm.add(sockel, rohr);
+    turm.position.set(0, H * 0.72, -(w.laengs ?? 0) * L);
+    gruppe.add(turm);
+    tuerme.push({ turm, winkel: 0 });
+  }
+
+  return { gruppe, gluehen, lichter: [links, rechts], blase, tuerme, glut: 0, blitz: 0, wrack: false };
 }
 
 function machWrack(m) {
@@ -154,7 +172,7 @@ export function erstelleSchiffGrafik(scene) {
       gesehen.add(s.id);
       let e = eintraege.get(s.id);
       if (!e) {
-        e = { modell: baueModell(TYP(s)), spur: baueSpur() };
+        e = { modell: baueModell(TYP(s), s.typ), spur: baueSpur() };
         // S3: fremde Schiffe (Zielschiff, später Gegner) rostrot getönt — WARUM: Freund/Feind auf einen Blick
         if (s.seite !== 'spieler') e.modell.gruppe.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.color.multiply(FEIND_TOENUNG); });
         scene.add(e.modell.gruppe, e.spur.linie);
@@ -176,6 +194,19 @@ export function erstelleSchiffGrafik(scene) {
       m.blitz = Math.max(0, m.blitz - dt * 1.8);
       m.blase.visible = m.blitz > 0.01;
       m.blase.material.opacity = 0.32 * m.blitz;
+
+      // S6: Türme zum Ziel drehen (weich, damit ein Zielwechsel nicht springt)
+      const turmWaffen = (s.waffen ?? []).filter((w) => WAFFEN_DATEN[w.art].turm);
+      m.tuerme.forEach((tu, i) => {
+        const w = turmWaffen[i];
+        const ziel = w && w.ziel != null ? (w.zielRakete ? welt.raketen ?? [] : welt.schiffe).find((x) => x.id === w.ziel) : null;
+        if (ziel && !ziel.zerstoert) {
+          const soll = Math.atan2(ziel.x - s.x, ziel.y - s.y) - s.kurs;
+          let d = soll - tu.winkel; d -= Math.PI * 2 * Math.floor((d + Math.PI) / (Math.PI * 2));
+          tu.winkel += d * (1 - Math.exp(-dt * 6));
+        }
+        tu.turm.rotation.y = -tu.winkel;
+      });
 
       // Triebwerksglühen: folgt der Schubstufe, stärker beim Beschleunigen
       const vMax = t.tempo[t.tempo.length - 1];

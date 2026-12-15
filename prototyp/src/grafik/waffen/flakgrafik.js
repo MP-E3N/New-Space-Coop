@@ -8,6 +8,8 @@
 //   Sim ist flach (x Osten, y Norden) → Three (x, HOEHE, −y); MASSSTAB vergrößert alle Effekte, weil die Kamera hier
 //   meist 1–4 km weit weg ist (Schwarmfront: einige hundert Meter); zufall() und SONNE als Kopie/eigener Wert.
 // LIEFERT: erstelleFlakGrafik(scene, camera) → { nachSchritt(welt), aktualisiere(welt, alpha, dt), explosion(pos, groesse), puff(pos, groesse), zaehler }
+// S6 (Flottenbund): Raketenstart = Glutblitz + Startrauch am Deck, abgefangene Rakete = puff, Leuchtspur-Länge je Waffenart
+//   (Türme kürzer als die Breitseite).
 // REGEL: liest den Sim-Zustand nur. nachSchritt() nach JEDEM Sim-Schritt (übernimmt Schüsse/Treffer), aktualisiere() einmal
 //        pro Bild. Vorräte fester Größe, keine neuen Objekte pro Bild. Keine Lichter (alles additiv/selbstleuchtend).
 import * as THREE from 'three';
@@ -265,13 +267,18 @@ export function erstelleFlakGrafik(scene, camera) {
       if (t.schwer) detonation(q, 0.8);
     }
     for (const v of e.verpufft) puff(P.set(v.x, HOEHE, -v.y), v.schwer ? 1.4 : 0.8); // Zerleger am Ende der Reichweite
+    for (const a of e.abgefangen ?? []) puff(P.set(a.x, HOEHE, -a.y), 1.6); // S6: Rakete vom Turm getroffen
+    for (const s of e.raketenStarts ?? []) { // S6: Start vom Deck — kurzer Blitz und eine Rauchwolke, die stehen bleibt
+      neuesGluehen(s.x, HOEHE + 10, -s.y, 7 * MASSSTAB, 0.18, 1.4, 0);
+      neueWolke(s.x, HOEHE + 10, -s.y, 3 * MASSSTAB, 14 * MASSSTAB, 2.2, 0, 6, 0, 0.6, 0.35);
+    }
   }
 
   const kamPos = new THREE.Vector3(), kamDir = new THREE.Vector3();
   const tiefe = new Float32Array(MAX_RAUCH), reihe = [];
   let kernKraftVorher = 0;
   const hintenZuerst = (p, q) => tiefe[q] - tiefe[p];
-  const leben = { breitseite: (WAFFEN_DATEN.breitseite.reichweite * 1.1) / WAFFEN_DATEN.breitseite.tempo, bug: (WAFFEN_DATEN.bug.reichweite * 1.1) / WAFFEN_DATEN.bug.tempo };
+  const leben = Object.fromEntries(Object.entries(WAFFEN_DATEN).map(([k, D]) => [k, (D.reichweite * 1.1) / D.tempo])); // S6: je Art
 
   /** Einmal pro Bild: Leuchtspuren aus welt.geschosse (interpoliert), Effekte altern lassen. */
   function aktualisiere(welt, alpha, dt) {
@@ -289,7 +296,7 @@ export function erstelleFlakGrafik(scene, camera) {
     for (const g of welt.geschosse ?? []) {
       const A = g.schwer ? SPUR.bug : SPUR.breitseite;
       const v = Math.hypot(g.vx, g.vy) || 1;
-      const strecke = Math.max(0, (g.schwer ? leben.bug : leben.breitseite) - g.rest + alpha / 30) * v;
+      const strecke = Math.max(0, (leben[g.art] ?? leben.breitseite) - g.rest + alpha / 30) * v;
       const l = Math.min(A.laenge, strecke) / v;
       const x = g.vorX + (g.x - g.vorX) * alpha, z = -(g.vorY + (g.y - g.vorY) * alpha);
       if (g.schwer) { if (ns >= 64) continue;

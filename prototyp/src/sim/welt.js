@@ -11,11 +11,15 @@
 //                                                               werden an den Rand gesetzt; bei STOPP geht der Schub auf HALB
 //          { schiff: id, art: 'routeLoeschen' }               — Route weg, Ruder Mitte
 //          { schiff: id, art: 'kurs', kurs: rad }             — S4: Kurs halten (Kurs-Autopilot; die KI lenkt so)
+//          { schiff: id, art: 'ziel', ziel: id | null }       — S6: Ziel wählen / abwählen (Waffen nehmen es bevorzugt)
+//          { schiff: id, art: 'rakete' }                      — S6: Rakete auf das gewählte Ziel (raketen.js)
 //          Zerstörte Schiffe nehmen keine Befehle mehr an.
 //          Befehle werden gesammelt und am Anfang des nächsten Schritts in fester Reihenfolge angewendet.
 // SCHADEN/KI (S4): schaden.js (Schild, Hülle, welt.ende), ki.js (Gegner gibt Befehle wie ein Spieler).
 // WAFFEN (S3): feuern automatisch (waffen.js). welt.geschosse = fliegende Geschosse, welt.ereignisse = Schüsse/Treffer
 //          NUR des letzten Schritts (die Grafik übernimmt sie nach jedem Schritt). S3-Ziel: ein stehendes Zielschiff (id 2).
+// S6: welt.raketen = fliegende Raketen (raketen.js). welt.ereignisse wird am Anfang jedes Schritts geleert und sammelt
+//          schuesse, treffer, verpufft, zerstoert, raketenStarts, abgefangen. Ein gewähltes Ziel, das zerstört ist, wird abgewählt.
 // REGEL: kein Three.js, kein DOM, kein Math.random, keine Uhrzeit. Gleiche Befehle in gleichen Schritten → gleiche Welt.
 
 import { DT, SCHUB_STUFEN, KARTE_HALB, ruderAusschlag } from './konstanten.js';
@@ -25,6 +29,9 @@ import { steuereRoute, steuereKurs, ROUTE } from './route.js';
 import { schrittWaffen } from './waffen.js';
 import { schrittSchilde, pruefeEnde } from './schaden.js';
 import { steuereKi, erstelleKi, SCHWIERIGKEIT } from './ki.js';
+import { starteRakete, schrittRaketen } from './raketen.js';
+
+const leereEreignisse = () => ({ schuesse: [], treffer: [], verpufft: [], zerstoert: [], raketenStarts: [], abgefangen: [] });
 
 /** S3: stehendes Zielschiff schräg rechts voraus — WARUM schräg: zu Beginn liegt es in keinem Fächer, man muss drehen. */
 export const ZIELSCHIFF = Object.freeze({ id: 2, x: 2600, y: 3200, kurs: 300 * Math.PI / 180 });
@@ -54,7 +61,9 @@ export function erstelleWelt({ seed = 1, gegner = 'ziel', schwierigkeit = 'norma
     schiffe: [],
     eingang: [],
     geschosse: [],
-    ereignisse: { schuesse: [], treffer: [], verpufft: [], zerstoert: [] },
+    raketen: [],             // S6
+    raketenZaehler: 0,       // S6: fortlaufende Raketen-Ids
+    ereignisse: leereEreignisse(),
   };
   welt.schiffe.push(erstelleSchiff({ id: 1, typ: 'kreuzer', x: 0, y: 0, kurs: 0, seite: 'spieler' }));
   if (gegner === 'ziel') {
@@ -96,7 +105,8 @@ export function befehl(welt, b) {
   let sauber = null;
   if (b.art === 'schub' && ganzImBereich(b.stufe, 0, SCHUB_STUFEN.length - 1)) sauber = { schiff: b.schiff, art: b.art, stufe: b.stufe };
   else if (b.art === 'ruder' && ganzImBereich(b.stufe, -2, 2)) sauber = { schiff: b.schiff, art: b.art, stufe: b.stufe };
-  else if (b.art === 'routeLoeschen') sauber = { schiff: b.schiff, art: b.art };
+  else if (b.art === 'routeLoeschen' || b.art === 'rakete') sauber = { schiff: b.schiff, art: b.art };
+  else if (b.art === 'ziel' && (b.ziel === null || Number.isInteger(b.ziel))) sauber = { schiff: b.schiff, art: b.art, ziel: b.ziel };
   else if (b.art === 'kurs' && Number.isFinite(b.kurs)) sauber = { schiff: b.schiff, art: b.art, kurs: ((b.kurs % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) };
   else if (b.art === 'route' && Array.isArray(b.punkte) && b.punkte.length >= 1 && b.punkte.length <= ROUTE.maxPunkte
     && b.punkte.every(punktOk)) {
@@ -111,6 +121,12 @@ export function befehl(welt, b) {
 function wendeAn(welt, b) {
   const s = schiffMitId(welt, b.schiff);
   if (!s || s.zerstoert) return;
+  if (b.art === 'ziel') { // S6: nur heile Gegner; alles andere wählt ab
+    const z = b.ziel === null ? null : schiffMitId(welt, b.ziel);
+    s.zielId = z && !z.zerstoert && z.seite !== s.seite ? z.id : null;
+    return;
+  }
+  if (b.art === 'rakete') { starteRakete(welt, s); return; }
   if (b.art !== 'schub') s.kursSoll = null; // Ruder, Route oder neuer Kurs: der alte Kurs-Autopilot endet
   if (b.art === 'schub') s.schubStufe = b.stufe;
   else if (b.art === 'kurs') {
@@ -136,6 +152,7 @@ function wendeAn(welt, b) {
 }
 
 export function schritt(welt) {
+  welt.ereignisse = leereEreignisse(); // S6: hier statt in schrittWaffen — Raketenstarts kommen schon aus den Befehlen
   const eingang = welt.eingang;
   welt.eingang = [];
   for (const b of eingang) wendeAn(welt, b);
@@ -146,8 +163,12 @@ export function schritt(welt) {
     schrittSchiff(s, DT);
   }
   schrittWaffen(welt);
+  schrittRaketen(welt);
   schrittSchilde(welt);
   pruefeEnde(welt);
+  for (const s of welt.schiffe) { // S6: zerstörtes Ziel abwählen
+    if (s.zielId != null && !(schiffMitId(welt, s.zielId)?.zerstoert === false)) s.zielId = null;
+  }
   welt.tick += 1;
   welt.zeit = welt.tick * DT;
 }

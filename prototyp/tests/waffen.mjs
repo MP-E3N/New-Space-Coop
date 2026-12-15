@@ -18,6 +18,8 @@ function weltMitZiel(x, y, kurs = 0) {
   const w = erstelleWelt();
   const z = w.schiffe[1];
   z.x = z.vorX = x; z.y = z.vorY = y; z.kurs = z.vorKurs = kurs;
+  // S6: Der Kreuzer hat seitdem auch Türme (rundum). Diese S3-Tests prüfen Breitseiten und Bug — Türme prüft tests/abwehr.mjs.
+  w.schiffe[0].waffen = w.schiffe[0].waffen.filter((x) => !WAFFEN_DATEN[x.art].turm);
   return w;
 }
 const name = (w, n) => w.schiffe[0].waffen.find((x) => x.name === n);

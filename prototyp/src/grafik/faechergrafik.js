@@ -56,7 +56,8 @@ export function erstelleFaecherGrafik(scene, { schiffId }) {
     if (!s || !s.waffen?.length || s.zerstoert) { if (wurzel) wurzel.visible = false; return; }
     if (!faecher) {
       wurzel = new THREE.Group();
-      faecher = s.waffen.map((w) => { const f = baueFaecher(w); wurzel.add(f.gruppe); return f; });
+      // S6: Türme schießen rundum — ein 360°-Fächer würde die Karte zudecken, deshalb ohne Fächer (null)
+      faecher = s.waffen.map((w) => { if (WAFFEN_DATEN[w.art].turm) return null; const f = baueFaecher(w); wurzel.add(f.gruppe); return f; });
       scene.add(wurzel);
     }
     wurzel.visible = true;
@@ -65,6 +66,7 @@ export function erstelleFaecherGrafik(scene, { schiffId }) {
     wurzel.rotation.y = drehungY(lage.kurs);
     s.waffen.forEach((w, i) => {
       const f = faecher[i];
+      if (!f) return;
       const geladen = w.nachladen <= 0 && w.salveRest <= 0;
       const anteil = geladen ? 1 : 1 - w.nachladen / f.D.nachladen;
       f.flaeche.material.opacity = geladen ? 0.07 : 0.02;

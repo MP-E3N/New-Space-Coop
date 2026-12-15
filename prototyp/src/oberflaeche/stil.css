@@ -83,3 +83,17 @@ body.zieht #leinwand { cursor: grabbing; }
 #gefechtsende button:hover { color: #ffc870; border-color: #8a6a34; }
 #gefechtsende button.an { color: #0a0c0d; background: var(--bern); border-color: #ffc870; }
 #gefechtsende .tipp { font-size: 10px; color: var(--bern-matt); margin-top: 8px; }
+/* S6: Zielsystem und Raketen */
+#bruecke .zieltext .feind[data-id] { cursor: pointer; padding-left: 6px; border-left: 2px solid transparent; }
+#bruecke .zieltext .feind[data-id]:hover { border-left-color: #8a6a34; }
+#bruecke .zieltext .feind.gewaehlt { border-left-color: #ffc040; opacity: 1; }
+#bruecke .zieltext .zielzeichen { color: #ffc040; }
+#bruecke .raketentext { flex: 1; font-size: 10px; letter-spacing: 0.06em; }
+#bruecke .raketentext small { color: #c9a86a; }
+#bruecke .raketentext .vorrat { display: inline-flex; gap: 2px; vertical-align: middle; }
+#bruecke .raketentext .vorrat i { width: 7px; height: 9px; border: 1px solid #6a5634; }
+#bruecke .raketentext .vorrat i.voll { background: #ffb84a; border-color: #ffb84a; }
+#bruecke .raketentext em { font-style: normal; }
+#bruecke .raketentext em.bereit { color: #ffd27a; }
+#bruecke .raketentext em.warnung { color: #ff6a4a; text-shadow: 0 0 6px rgba(255, 90, 58, 0.7); display: block; margin-top: 2px; }
+#bruecke .raketentext .leer { color: var(--bern-matt); }

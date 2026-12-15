@@ -14,6 +14,7 @@
 import { SCHIFFSTYPEN } from './schiffstypen.js';
 import { erstelleWaffen } from './waffen.js';
 import { erstelleSchaden } from './schaden.js';
+import { erstelleRaketen } from './raketen.js';
 
 const ZWEI_PI = Math.PI * 2;
 const klemme = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -42,6 +43,8 @@ export function erstelleSchiff({ id, typ = 'kreuzer', x = 0, y = 0, kurs = 0, se
     vorX: x, vorY: y, vorKurs: kurs,
     waffen: erstelleWaffen(typ), // S3: Breitseiten + Bug (waffen.js)
     treffer: 0, schadenErhalten: 0, // S3: erhaltene Treffer
+    zielId: null,                // S6: gewähltes Ziel (Befehl 'ziel'), null = Waffen wählen selbst
+    raketen: erstelleRaketen(typ), // S6: { vorrat, pause } oder null (nur Kreuzer)
     ...erstelleSchaden(typ),     // S4: huelle, huelleMax, schild, schildMax, schildUhr, zerstoert (schaden.js)
   };
 }

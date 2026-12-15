@@ -3,7 +3,7 @@
 Ein 3D-Raumkampfspiel, in dem **mehrere Spieler gemeinsam eine Flotte bilden**. Jeder Spieler ist Kapitän
 **genau eines großen, trägen Kriegsschiffs**. Zusammen kämpfen sie auf einer Schlachtkarte gegen eine KI-Flotte.
 
-**Stand (2026-12-15):** Im Browser-Prototyp sind **S1 – Schiff fahren**, **S2 – Wegpunkte**, **S3 – Waffen** und **S4 – KI-Gegner** abgenommen. **S5 – Mehrere Gegner** (mit der neuen Fregatte) ist abgenommen (2026-12-15).
+**Stand (2026-12-15):** Im Browser-Prototyp sind **S1 – Schiff fahren**, **S2 – Wegpunkte**, **S3 – Waffen** und **S4 – KI-Gegner** abgenommen. **S5 – Mehrere Gegner** (mit der neuen Fregatte) ist abgenommen (2026-12-15). **S6 – Zielsystem, Türme, Raketen** ist abgenommen (2026-12-15).
 Unreal ist noch nicht installiert.
 
 **Zuerst ein Browser-Prototyp (Entscheidung 2026-12-13):** Bevor Unreal installiert wird, entsteht in `prototyp/`
@@ -23,13 +23,14 @@ Wenn der Prototyp Spaß macht, wird das Spiel in Unreal richtig gebaut (Meilenst
 | S4 | KI-Gegner (Schwierigkeit wählbar), Schild + Hülle, Zerstörung, Neustart | abgenommen 2026-12-14 |
 | S4b | Deine Anmerkungen: Drehen auf der Stelle, nahe Wegpunkte, kleinere Wegpunkt-Marken | abgenommen 2026-12-14 |
 | S5 | Mehrere Gegner, die einzeln kämpfen, neue kleinere Klasse Fregatte, Knopf LAGE, Feindmarken | abgenommen 2026-12-15 |
+| S6 | Zielsystem (Klick/Tab/X), Decktürme mit Raketenabwehr, gelenkte Raketen (F) — auch für den KI-Kreuzer | abgenommen 2026-12-15 |
 
 ### Starten
 In PowerShell im Ordner `Flottenbund\prototyp`: `npm run dev` startet die Seite auf **http://localhost:5182**.
-Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen, Gefecht, mehrere Gegner, Wächter für die Trennung Sim/Grafik; 61 Tests).
+Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen, Gefecht, mehrere Gegner, Zielsystem/Türme/Raketen, Wächter für die Trennung Sim/Grafik; 70 Tests).
 (Für Claude: Vorschau-Eintrag `flottenbund` in `Projekte\.claude\launch.json`.)
 
-### Steuerung (S1–S5)
+### Steuerung (S1–S6)
 | Taste | Wirkung |
 |---|---|
 | **W / S** (oder ↑ / ↓) | Schubstufe hoch / runter: STOPP · LANGSAM · HALB · VOLL |
@@ -41,6 +42,9 @@ Mit `npm test` laufen die Sim-Tests ohne Browser (Fahrgefühl, Wegpunkte, Waffen
 | **Mausrad** | Zoom (150 m bis 14 km), schaltet auf freie Kamera |
 | **Linke Maus ziehen** | Kamera drehen und neigen (freie Kamera) |
 | **C** | Kamera: Verfolger · Übersicht · Frei (wie in Schwarmfront) |
+| **Linksklick** auf einen Gegner (oder seine Raute, oder seinen Eintrag unter GEGNER) | Ziel wählen (S6). Klick ins Leere wählt ab. Ziehen dreht weiter nur die Kamera |
+| **Tab** / **X** | nächstes Ziel (nach Abstand) / Ziel abwählen (S6) |
+| **F** | Rakete auf das gewählte Ziel (S6) |
 | **R** (oder ↻ NEUSTART unten rechts) | neues Gefecht (S4) |
 | Knopf **LAGE: …** unten rechts | Welche Gegner kommen: DUELL · 2 FREGATTEN · KREUZER + 2 FREGATTEN, gilt ab dem nächsten Neustart (S5) |
 | Knopf **KI: …** unten rechts | Schwierigkeit LEICHT · NORMAL · SCHWER, gilt ab dem nächsten Neustart (S4) |
@@ -143,10 +147,31 @@ Deine Entscheidungen: **mehr KI-Gegner**, sie **kämpfen einzeln** (keine Format
   Der Verband (Kreuzer + 2 Fregatten) ist klar die schwerste Lage. Wer dasteht, ist nach gut 2 Minuten verloren. Das ist Absicht, später kommen Mitspieler dazu.
 - Werte: Fregatte in `schiffstypen.js`, Turm in `WAFFEN_DATEN` (`waffen.js`), `KI_KLASSE` in `ki.js`, Startpunkte in `LAGEN` (`welt.js`).
 
+### Zielsystem, Türme und Raketen (S6)
+Deine Entscheidungen: **Klick + Tab** zum Wählen, ein Ziel wirkt **bevorzugt**, Raketen **gelenkt mit Vorrat**, **alle Kreuzer** bekommen Türme und Raketen, und die **Türme fangen Raketen ab**.
+- **Zielsystem:** Linksklick auf einen Gegner (Fangradius 28 px oder der halbe Rumpf) oder auf seinen Eintrag in der Zeile GEGNER wählt ihn. Klick ins Leere oder X wählt ab, Tab blättert nach Abstand.
+  Ein Klick zählt nur ohne Ziehen (unter 6 px und 0,4 s), damit Kamera-Drehen nichts abwählt. Neuer Sim-Befehl `ziel`. Ein zerstörtes Ziel wird von selbst abgewählt.
+  **Bevorzugt:** Jede Waffe schießt auf das gewählte Ziel, sobald es in ihrem Fächer und in Reichweite liegt, sonst wie bisher auf den nächsten Gegner.
+  Anzeige: Die Raute wird bernsteinfarben, dazu ein drehender Zielrahmen und eine gestrichelte Linie von dir zum Ziel. In GEGNER steht „◆ ZIEL“.
+- **Decktürme (Kreuzer, vorn + achtern):** schießen rundum, 1,9 km weit, alle 8 s zwei leichte Schüsse zu je 3 Schaden. Gegen Schiffe sind sie schwach, ihre Hauptaufgabe ist die
+  **Raketenabwehr**. Eine feindliche Rakete näher als 2 km geht jedem Schiff vor. Ein Turm-Geschoss, das näher als 20 m an ihr vorbeifliegt, zerstört sie mit 8 % Wahrscheinlichkeit
+  (Seed-Zufall, also im Gleichlauf). Gemessen: Eine einzelne Rakete wird in etwa 45 % der Fälle abgefangen, von zwei kurz nacheinander etwas weniger. Lohnend sind also Paare.
+  Der Fregatten-Turm (S5) fängt auf dieselbe Weise ab. In der Brücke: ein Eintrag **TÜRME ×2**, mit ABWEHR, solange sie auf eine Rakete schießen. Die Türme drehen sich sichtbar zu ihrem Ziel.
+  Verworfen: Der Kreuzer bekam zuerst den Fregatten-Turm (3,2 km, Schaden 5). Damit waren die Fregatten harmlos, und ein Spieler, der nur dastand, gewann gegen zwei.
+  Ebenso verworfen: die reine Geometrie ohne Wahrscheinlichkeit. Eine Rakete, die genau anfliegt, wurde damit zu 100 % abgeschossen, auch mit nur 6 m Radius.
+- **Raketen (F):** nur mit gewähltem Ziel. Vorrat 8 je Gefecht, 4 s Pause zwischen zwei Starts. Sie starten vom Deck in Richtung Ziel, beschleunigen auf 320 m/s, drehen höchstens 30 °/s
+  auf einen Vorhaltepunkt und richten 50 Schaden an (eine volle Breitseite: 60). Ist das Ziel weg, fliegen sie geradeaus weiter und verpuffen nach 45 s.
+  Optik aus Schwarmfront kopiert (`raketengrafik.js`: Körper, Glühpunkt, Rauchfahne), × 2,5. Eigene Raketen glühen weiß-gelb, feindliche rot. Beim Start gibt es Blitz und Rauch am Deck, beim Abfangen einen Puff.
+  Brücke: Zeile **RAKETEN** mit Vorrat-Kästchen, Zustand und Warnung „⚠ n RAKETEN IM ANFLUG“.
+- **KI:** Sie wählt ihr Ziel mit demselben Befehl. Der KI-Kreuzer feuert ab 7 km alle 25 s eine Rakete (LEICHT seltener, SCHWER öfter). Fregatten tragen keine Raketen.
+- **Gemessen (NORMAL):** Duell, Spieler steht still: verloren nach etwa 2,5 Minuten. Zwei Fregatten, Spieler steht still: knapp, auf SCHWER verloren nach etwa 4 Minuten, auf LEICHT gewonnen.
+  Ein Spieler-Ersatz, der Raketen nutzt, schlägt zwei Fregatten sicher. Der Verband bleibt die schwerste Lage.
+- Werte: `RAKETE` in `raketen.js`, `ABWEHR` und `deckturm` in `waffen.js`, `raketeAb`/`raketenTakt` in `KI` (`ki.js`).
+
 ### Aufbau
 - `src/sim/`: reine Spiellogik im festen Takt (30 Hz), ohne Three.js, DOM, `Math.random` und Uhrzeit.
-  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `waffen.js` (S3: Waffen, Zielwahl mit Vorhalt, Salven, Geschosse, Treffer; Ereignisse `welt.ereignisse` gelten nur einen Schritt), `schaden.js` (S4: Schild, Hülle, Zerstörung, `welt.ende`), `ki.js` (S4: KI-Gegner und Schwierigkeit; S5: `KI_KLASSE`, Fregatte lauert), `schiffstypen.js` (Fahrwerte, Schild, Hülle; S5: Fregatte), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
-  Befehle: `schub`, `ruder`, `route` (Punkte, anhängen ja/nein), `routeLoeschen`, `kurs` (S4: Kurs halten). Zerstörte Schiffe nehmen keine Befehle an.
+  `welt.js` (Zustand + Schritt + Befehle), `schiff.js` (Bewegung), `route.js` (Autopilot, S2), `waffen.js` (S3: Waffen, Zielwahl mit Vorhalt, Salven, Geschosse, Treffer; Ereignisse `welt.ereignisse` gelten nur einen Schritt), `schaden.js` (S4: Schild, Hülle, Zerstörung, `welt.ende`), `ki.js` (S4: KI-Gegner und Schwierigkeit; S5: `KI_KLASSE`, Fregatte lauert), `schiffstypen.js` (Fahrwerte, Schild, Hülle; S5: Fregatte), `raketen.js` (S6: Start, Lenkung, Treffer), `konstanten.js`, `zufall.js` (Seed-Zufall als Daten).
+  Befehle: `schub`, `ruder`, `route` (Punkte, anhängen ja/nein), `routeLoeschen`, `kurs` (S4: Kurs halten), `ziel` und `rakete` (S6). Zerstörte Schiffe nehmen keine Befehle an.
   `neustart(welt, …)` setzt dieselbe Welt zurück (`welt.runde` + 1), weil Grafik und Eingabe sie festhalten. Die Route ist Teil des Schiffszustands (also auch Koop-tauglich).
   Der Autopilot stellt `ruderSoll` und `tempoGrenze` (Kurventempo); `schiff.js` fährt dann höchstens min(Schubstufe, tempoGrenze).
   **Alles, was die Welt ändert, läuft über `befehl(welt, …)`.** Für Koop schickt ein Mitspieler später genau diese Befehle an den Gastgeber.
@@ -156,7 +181,7 @@ Deine Entscheidungen: **mehr KI-Gegner**, sie **kämpfen einzeln** (keine Format
   `kamera.js` (Hülle: Schiffslage + Maus + Nebel) um `schwarmkamera.js` (S2c, aus Schwarmfront kopiert, nur Zoomgrenzen angepasst).
   `faechergrafik.js` (S3: Schussfächer + Ladebogen), `waffen/shader.js` + `waffen/flakgrafik.js` (S3: Schwarmfront-Optik, siehe unten).
   S4: `schiffgrafik.js` mit Schildblase und Wrack, `grafik.js` mit Explosionskette beim Untergang (S5: nach Schiffsgröße).
-  S5: `feindmarken.js` (rote Rauten über Gegnern).
+  S5: `feindmarken.js` (rote Rauten über Gegnern; S6: Zielrahmen und Ziellinie). S6: `waffen/raketengrafik.js` (Kopie aus Schwarmfront), Drehtürme in `schiffgrafik.js`, `schiffAmPunkt` in `grafik.js`.
   `grafik.js` liefert außerdem `nachSchritt(welt)` (nach JEDEM Sim-Schritt aufrufen, übernimmt Schüsse/Treffer in die Effekte) und `kartenPunkt(x, y)`: Bildschirmpunkt → Kartenpunkt für den Rechtsklick.
 - `src/oberflaeche/`: Brückenanzeige mit Routenzeile, Zeile RUMPF und Tafel SIEG/NIEDERLAGE (`hud.js`), Tasten + Rechtsklick (`eingabe.js`), Knopfleiste mit Neustart, LAGE (S5) und KI-Schwierigkeit + Meldungen (`knoepfe.js`), `stil.css`.
 - `src/main.js`: Hauptschleife (feste Sim-Schritte, Grafik so oft wie möglich).
@@ -166,10 +191,11 @@ Deine Entscheidungen: **mehr KI-Gegner**, sie **kämpfen einzeln** (keine Format
   `waffen.mjs` (S3: Fächer je Seite, Reichweite, Nachladen, Salve, Treffer, Vorhalt, Verpuffen, Gleichlauf),
   `gefecht.mjs` (S4: Schild vor Hülle, Schild-Nachladen, Zerstörung und Ende, Wrack, Kurs-Befehl, KI-Abstand, Duelldauer, Schwierigkeit, Neustart, Gleichlauf),
   `flotte.mjs` (S5: Lagen, Fregatte schneller/schwächer, Turm rundum, Lauern außerhalb der Fächer, einzeln denken, Ende nach dem letzten Gegner, Dauer gegen zwei Fregatten, eine Fregatte verliert, Gleichlauf im Verband),
+  `abwehr.mjs` (S6: Ziel wählen/abwählen, bevorzugtes Ziel, Raketen-Vorrat und Pause, Lenkung, Verpuffen, Abfangquote, Türme gegen Schiffe, KI-Raketen, Gleichlauf),
   `reinheit.mjs` (Wächter: `src/sim/` bleibt sauber).
 - **Aus Schwarmfront kopiert** (Herkunft steht jeweils im Dateikopf): `src/grafik/rauschen.js` (unverändert) und `src/grafik/rauschen.css`
   (`#rauschen`-Teil unverändert, Knöpfe/Regler im gleichen Aussehen). `src/grafik/schwarmkamera.js` (nur Zoomgrenzen angepasst).
-  S3: `src/grafik/waffen/shader.js` (unverändert) und `src/grafik/waffen/flakgrafik.js` als **gekürzte Kopie** (deine Entscheidung):
+  S6: `src/grafik/waffen/raketengrafik.js` (an `welt.raketen` angepasst, × 2,5). S3: `src/grafik/waffen/shader.js` (unverändert) und `src/grafik/waffen/flakgrafik.js` als **gekürzte Kopie** (deine Entscheidung):
   Spur, Mündungsfeuer, Kern, Glutballen, Funken, Einschlag und Explosion mit den Original-Werten. Türme, Füll-Flak, Gatling, Zerleger, Schrot
   und Blase sind weggelassen, alles um den Faktor 2,5 vergrößert für die weite Kamera. `raketengrafik.js` wird nicht gebraucht, weil es keine Raketen gibt.
 

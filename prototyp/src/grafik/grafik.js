@@ -5,6 +5,8 @@
 //          klickPuls(x, y) (kurzer Ring an einem Kartenpunkt) }
 // S4: Zerstörung = große Explosion (flakgrafik.explosion) und danach eine Kette kleinerer Explosionen längs des Rumpfs.
 // S5: Feindmarken (rote Rauten über Gegnern), Explosionskette nach Schiffsgröße.
+// S6: Raketen (raketengrafik.js, Schwarmfront-Kopie), Zielrahmen (feindmarken.js) und schiffAmPunkt(clientX, clientY, welt) → id | null
+//     (Linksklick wählt ein Ziel: nächster Gegner, dessen Raute oder Rumpf auf dem Schirm höchstens ein paar Pixel entfernt ist).
 // REGEL: Nur lesen. Die Grafik ändert die Welt nie (Koop: Mitspieler zeichnen später einen empfangenen Zustand).
 
 import * as THREE from 'three';
@@ -19,6 +21,7 @@ import { erstelleFaecherGrafik } from './faechergrafik.js';
 import { erstelleFlakGrafik } from './waffen/flakgrafik.js';
 import { SCHIFFSTYPEN } from '../sim/schiffstypen.js';
 import { erstelleFeindMarken } from './feindmarken.js';
+import { erstelleRaketenGrafik } from './waffen/raketengrafik.js';
 
 export function erstelleGrafik(leinwand, { folgeId }) {
   const { renderer, scene, camera } = erstelleSzene(leinwand);
@@ -31,6 +34,7 @@ export function erstelleGrafik(leinwand, { folgeId }) {
   const faecher = erstelleFaecherGrafik(scene, { schiffId: folgeId });
   const waffen = erstelleFlakGrafik(scene, camera); // S3: Schwarmfront-Optik (gekürzte Kopie)
   const marken = erstelleFeindMarken(scene, camera, { schiffId: folgeId }); // S5
+  const raketen = erstelleRaketenGrafik(scene, { seite: 'spieler' }); // S6
 
   // S4: Explosionskette beim Untergang. Nur Grafik: eigener fester Zufall, Zeit läuft mit dem Bild (nicht mit der Sim).
   let kette = [], kz = 99173;
@@ -72,7 +76,8 @@ export function erstelleGrafik(leinwand, { folgeId }) {
     faecher.aktualisiere(welt, alpha);
     fuehreKette(dt);
     waffen.aktualisiere(welt, alpha, dt);
-    marken.aktualisiere(welt, alpha); // nach der Kamera: braucht deren Abstand
+    marken.aktualisiere(welt, alpha, dt); // nach der Kamera: braucht deren Abstand
+    raketen.aktualisiere(welt, alpha, dt);
     karte.aktualisiere(camera.position.x, camera.position.z);
     sterne.folge(camera.position);
     renderer.render(scene, camera);
@@ -89,5 +94,23 @@ export function erstelleGrafik(leinwand, { folgeId }) {
     return { x: treffer.x, y: -treffer.z };
   }
 
-  return { zeichne, nachSchritt, kamera, kartenPunkt, klickPuls: routen.klickPuls, waffen };
+  /** S6: Welcher heile Gegner liegt auf dem Schirm am nächsten am Klickpunkt? Fangradius: 28 px oder der halbe Rumpf. */
+  const proj = new THREE.Vector3();
+  function schiffAmPunkt(clientX, clientY, welt) {
+    const r = leinwand.getBoundingClientRect();
+    let best = null, bestPx = Infinity;
+    for (const s of welt.schiffe) {
+      if (s.id === folgeId || s.seite === 'spieler' || s.zerstoert) continue;
+      proj.set(s.x, SCHIFFSTYPEN[s.typ].hoehe, -s.y);
+      const tiefe = proj.distanceTo(camera.position);
+      proj.project(camera);
+      if (proj.z > 1) continue; // hinter der Kamera
+      const px = Math.hypot((proj.x + 1) / 2 * r.width + r.left - clientX, (1 - proj.y) / 2 * r.height + r.top - clientY);
+      const rumpfPx = SCHIFFSTYPEN[s.typ].laenge / 2 / tiefe / (2 * Math.tan(camera.fov * Math.PI / 360)) * r.height;
+      if (px <= Math.max(28, rumpfPx) && px < bestPx) { best = s.id; bestPx = px; }
+    }
+    return best;
+  }
+
+  return { zeichne, nachSchritt, kamera, kartenPunkt, klickPuls: routen.klickPuls, waffen, raketen, schiffAmPunkt };
 }

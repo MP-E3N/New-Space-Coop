@@ -1,6 +1,7 @@
 // ZWECK: Einfache KI für Gegnerschiffe (S4): auf Abstand gehen, Breitseite zudrehen, feuern (das Feuern ist automatisch).
 // LIEFERT: steuereKi(welt, befehl) — einmal je Sim-Schritt, für alle Schiffe mit s.ki · SCHWIERIGKEIT · erstelleKi(versatz)
 //          KI_KLASSE (S5: Abstände je Schiffsklasse)
+// S6: Die KI wählt ihr Ziel per Befehl 'ziel' (wie der Spieler) und feuert Raketen im Takt KI.raketenTakt.
 // S5: Mehrere Gegner kämpfen EINZELN (Nutzer-Entscheidung): jeder nimmt sein nächstes Ziel, keine Absprache, keine Formation.
 // WIE: Die KI denkt nur alle `denken` Sekunden nach (Reaktionszeit) und gibt dann BEFEHLE wie ein Spieler (kurs, schub).
 //      WARUM Befehle statt direkt am Schiff drehen: dieselbe Physik und dieselben Regeln wie der Spieler, und im Koop
@@ -35,6 +36,8 @@ export const KI = Object.freeze({
   zuNah: 1500,     // m: näher → abdrehen
   korrektur: 0.5,  // rad: so weit dreht sie höchstens zum Gegner hin / von ihm weg (bei 2 km Abweichung)
   wechselAb: 0.5,  // rad (≈ 30°): so weit muss der Gegner auf der anderen Seite liegen, damit sie die Seite wechselt
+  raketeAb: 7000,  // S6: m — näher als das feuert sie Raketen (nur Schiffe mit Raketen)
+  raketenTakt: 25, // S6: s zwischen zwei Raketen der KI (× Nachlade-Faktor der Schwierigkeit) → 8 Raketen in gut 3 Minuten
 });
 
 /** S5: Werte je Schiffsklasse. Die Fregatte LAUERT: Sie sucht sich einen Punkt schräg hinter dem Ziel (`lauer` m weit,
@@ -49,7 +52,7 @@ export const KI_KLASSE = Object.freeze({
 
 /** versatz (s): S5 — mehrere KI-Schiffe sollen nicht alle im selben Schritt nachdenken (sähe wie Gleichschritt aus). */
 export function erstelleKi(versatz = 0) {
-  return { denkUhr: versatz, seite: 0, viertel: 0, lage: 'anflug' };
+  return { denkUhr: versatz, seite: 0, viertel: 0, lage: 'anflug', raketenUhr: KI.raketenTakt * 0.4 + versatz };
 }
 
 function naechsterGegner(welt, s) {
@@ -68,6 +71,7 @@ export function steuereKi(welt, befehl) {
   for (const s of welt.schiffe) {
     if (!s.ki || s.zerstoert) continue;
     const k = s.ki;
+    k.raketenUhr -= DT;
     k.denkUhr -= DT;
     if (k.denkUhr > 0) continue;
     k.denkUhr = W.denken;
@@ -75,6 +79,11 @@ export function steuereKi(welt, befehl) {
     const z = naechsterGegner(welt, s);
     if (!z) { k.lage = 'ruhe'; befehl(welt, { schiff: s.id, art: 'schub', stufe: 1 }); continue; }
     const KI = KI_KLASSE[s.typ] ?? KI_KLASSE.kreuzer;
+    if (s.zielId !== z.id) befehl(welt, { schiff: s.id, art: 'ziel', ziel: z.id }); // S6
+    if (s.raketen?.vorrat > 0 && k.raketenUhr <= 0 && Math.hypot(z.x - s.x, z.y - s.y) < KI.raketeAb) {
+      befehl(welt, { schiff: s.id, art: 'rakete' });
+      k.raketenUhr = KI.raketenTakt * W.nachlade;
+    }
     const zx = z.x + z.vx * W.vorhalt, zy = z.y + z.vy * W.vorhalt;
     const d = Math.hypot(zx - s.x, zy - s.y);
     const peil = peilung(s.x, s.y, zx, zy);
